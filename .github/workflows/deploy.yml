@@ -13,7 +13,7 @@ env:
   NEXT_PUBLIC_SUPABASE_URL: https://pprlgchoaexyhqkmrjlv.supabase.co
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_qRf6UXaQV5BKL9JnBHgn-Q_q5iD-Jvx
   NEXT_PUBLIC_BASE_URL: https://kpk26.wilcraft.web.id
-  NEXT_PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAGnN38v1rP0Fp3F_
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAGnP0jpnY5ptmxH-
 
 jobs:
   deploy:
