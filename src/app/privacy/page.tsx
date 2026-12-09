@@ -16,7 +16,7 @@ export default async function PrivacyPage() {
   const status = await getPageStatus("privacy");
   if (status === "hidden") notFound();
   if (status === "maintenance") {
-    return <MaintenancePage title="Kebijakan Privasi" />;
+    return <MaintenancePage title="Kebijakan Privasi" page="privacy" />;
   }
 
   return (

@@ -17,7 +17,7 @@ export default async function VotingPage() {
   const pageStatus = await getPageStatus("voting");
   if (pageStatus === "hidden") notFound();
   if (pageStatus === "maintenance") {
-    return <MaintenancePage title="Bilik Suara" />;
+    return <MaintenancePage title="Bilik Suara" page="voting" />;
   }
 
   const session = await getVoterSession();

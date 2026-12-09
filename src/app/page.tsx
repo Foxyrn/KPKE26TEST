@@ -21,7 +21,7 @@ export default async function Home() {
   const pageStatus = await getPageStatus("landing");
   if (pageStatus === "hidden") notFound();
   if (pageStatus === "maintenance") {
-    return <MaintenancePage title="Landing Page" />;
+    return <MaintenancePage title="Landing Page" page="landing" />;
   }
 
   const session = await getVoterSession();

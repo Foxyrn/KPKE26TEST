@@ -16,7 +16,7 @@ export default async function ProfilePage() {
   const pageStatus = await getPageStatus("profile");
   if (pageStatus === "hidden") notFound();
   if (pageStatus === "maintenance") {
-    return <MaintenancePage title="Profil Pemilih" />;
+    return <MaintenancePage title="Profil Pemilih" page="profile" />;
   }
 
   const session = await getVoterSession();

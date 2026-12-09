@@ -1,10 +1,19 @@
 import Link from "next/link";
 import Background from "@/components/Background";
+import PageStatusGuard from "@/components/PageStatusGuard";
+import type { PageKey } from "@/lib/settings";
 
-export default function MaintenancePage({ title }: { title: string }) {
+export default function MaintenancePage({
+  title,
+  page,
+}: {
+  title: string;
+  page: PageKey;
+}) {
   return (
     <main className="relative isolate flex flex-1 flex-col items-center justify-center overflow-hidden bg-primary px-8 py-6 text-center text-white sm:px-6 sm:py-16">
       <Background />
+      <PageStatusGuard page={page} expected="maintenance" />
       <div className="relative z-10 w-full max-w-2xl">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent sm:text-sm sm:tracking-[0.24em]">
           Komisi Pemilihan Ketua Himpunan Mahasiswa Elektro

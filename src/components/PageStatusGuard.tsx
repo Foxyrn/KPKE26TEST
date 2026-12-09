@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect } from "react";
-import type { PageKey } from "@/lib/settings";
+import type { PageKey, PageStatus } from "@/lib/settings";
 
-export default function PageStatusGuard({ page }: { page: PageKey }) {
+export default function PageStatusGuard({
+  page,
+  expected = "active",
+}: {
+  page: PageKey;
+  expected?: PageStatus;
+}) {
   useEffect(() => {
     let cancelled = false;
 
@@ -15,7 +21,7 @@ export default function PageStatusGuard({ page }: { page: PageKey }) {
         if (!response.ok) return;
 
         const data = (await response.json()) as { status?: string };
-        if (!cancelled && data.status && data.status !== "active") {
+        if (!cancelled && data.status && data.status !== expected) {
           window.location.reload();
         }
       } catch {
@@ -34,7 +40,7 @@ export default function PageStatusGuard({ page }: { page: PageKey }) {
       if (document.visibilityState === "visible") {
         void check();
       }
-    }, 60_000);
+    }, 30_000);
 
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
@@ -45,7 +51,7 @@ export default function PageStatusGuard({ page }: { page: PageKey }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [page]);
+  }, [page, expected]);
 
   return null;
 }

@@ -16,7 +16,7 @@ export default async function TermsPage() {
   const status = await getPageStatus("terms");
   if (status === "hidden") notFound();
   if (status === "maintenance") {
-    return <MaintenancePage title="Syarat dan Ketentuan" />;
+    return <MaintenancePage title="Syarat dan Ketentuan" page="terms" />;
   }
 
   return (

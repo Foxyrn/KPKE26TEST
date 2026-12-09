@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const pageStatus = await getPageStatus("login");
   if (pageStatus === "hidden") notFound();
   if (pageStatus === "maintenance") {
-    return <MaintenancePage title="Halaman Login" />;
+    return <MaintenancePage title="Halaman Login" page="login" />;
   }
 
   const session = await getVoterSession();
