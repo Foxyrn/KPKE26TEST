@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import LoginForm from "@/components/auth/LoginForm";
 import MaintenancePage from "@/components/MaintenancePage";
+import PageStatusGuard from "@/components/PageStatusGuard";
 import { isCaptchaVerified } from "@/lib/captcha";
 import { getVoterSession } from "@/lib/session";
 import { getCloudflareEnabled, getPageStatus } from "@/lib/settings";
@@ -33,10 +34,13 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   }
 
   return (
-    <LoginForm
-      initialError={error}
-      captchaVerified={captchaVerified}
-      cloudflareEnabled={cloudflareEnabled}
-    />
+    <>
+      <PageStatusGuard page="login" />
+      <LoginForm
+        initialError={error}
+        captchaVerified={captchaVerified}
+        cloudflareEnabled={cloudflareEnabled}
+      />
+    </>
   );
 }

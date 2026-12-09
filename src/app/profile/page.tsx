@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { User } from "lucide-react";
 import Background from "@/components/Background";
 import MaintenancePage from "@/components/MaintenancePage";
+import PageStatusGuard from "@/components/PageStatusGuard";
 import VoterNavbar from "@/components/landing/VoterNavbar";
 import { getVoterSession } from "@/lib/session";
 import { getPageStatus } from "@/lib/settings";
@@ -32,6 +33,7 @@ export default async function ProfilePage() {
   return (
     <div className="relative isolate flex flex-1 flex-col overflow-hidden bg-primary text-white">
       <Background />
+      <PageStatusGuard page="profile" />
       <VoterNavbar name={name} nim={session.nim} votingOpen={isOpen} />
 
       <main className="relative z-10 mx-auto flex w-full max-w-md flex-1 items-center justify-center px-4 py-12 sm:px-6">

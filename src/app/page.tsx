@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Background from "@/components/Background";
 import MaintenancePage from "@/components/MaintenancePage";
+import PageStatusGuard from "@/components/PageStatusGuard";
 import VoterNavbar from "@/components/landing/VoterNavbar";
 import { formatSchedule } from "@/lib/format";
 import { getVoterSession } from "@/lib/session";
@@ -56,6 +57,7 @@ export default async function Home() {
   return (
     <div className="relative isolate flex flex-1 flex-col overflow-hidden bg-primary text-white">
       <Background />
+      <PageStatusGuard page="landing" />
       <VoterNavbar name={name} nim={session.nim} votingOpen={isOpen} />
 
       <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">

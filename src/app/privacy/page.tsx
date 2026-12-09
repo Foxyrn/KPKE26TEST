@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import Background from "@/components/Background";
 import MaintenancePage from "@/components/MaintenancePage";
+import PageStatusGuard from "@/components/PageStatusGuard";
 import { getPageStatus } from "@/lib/settings";
 
 export const metadata = {
@@ -21,6 +22,7 @@ export default async function PrivacyPage() {
   return (
     <main className="relative isolate flex flex-1 justify-center overflow-hidden bg-primary px-4 py-10 text-white sm:px-6 sm:py-14">
       <Background />
+      <PageStatusGuard page="privacy" />
 
       <article className="relative z-10 w-full max-w-3xl rounded-3xl border border-white/15 bg-slate-950/70 p-6 shadow-2xl backdrop-blur-md sm:p-10">
         <div className="flex items-center gap-3">
