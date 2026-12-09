@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 const PUBLIC_PATHS = new Set(["/login", "/rejected", "/privacy", "/terms"]);
 
 export function proxy(req: NextRequest) {
-  const { pathname, searchParams } = req.nextUrl;
+  const { pathname } = req.nextUrl;
 
   if (
     pathname.startsWith("/_next") ||
@@ -18,15 +18,23 @@ export function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const session = req.cookies.get("voter_session");
-
-  if (PUBLIC_PATHS.has(pathname)) {
-    if (pathname === "/login" && session && !searchParams.get("error")) {
-      return NextResponse.redirect(new URL("/", req.url));
+  if (pathname.startsWith("/admin")) {
+    if (pathname === "/admin/login") {
+      return NextResponse.next();
     }
+
+    if (!req.cookies.get("admin_session")) {
+      return NextResponse.redirect(new URL("/admin/login", req.url));
+    }
+
     return NextResponse.next();
   }
 
+  if (PUBLIC_PATHS.has(pathname)) {
+    return NextResponse.next();
+  }
+
+  const session = req.cookies.get("voter_session");
   const isProtected =
     pathname === "/" ||
     pathname.startsWith("/voting") ||
