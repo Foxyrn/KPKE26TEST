@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Turnstile } from "@marsidev/react-turnstile";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
@@ -18,7 +18,6 @@ export default function AdminLoginForm({
   const [captchaLoaded, setCaptchaLoaded] = useState(false);
   const [captchaChecking, setCaptchaChecking] = useState(false);
   const [captchaFailed, setCaptchaFailed] = useState(false);
-  const [turnstileKey, setTurnstileKey] = useState(0);
   const [captchaVerified, setCaptchaVerified] = useState(
     initialCaptchaVerified,
   );
@@ -26,19 +25,23 @@ export default function AdminLoginForm({
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const turnstileRef = useRef<TurnstileInstance | null>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (usernameRef.current) {
+      usernameRef.current.value =
+        sessionStorage.getItem("kpk_admin_username") ?? "";
+    }
+    if (passwordRef.current) {
+      passwordRef.current.value =
+        sessionStorage.getItem("kpk_admin_password") ?? "";
+    }
+  }, []);
 
   const resetCaptcha = () => {
     turnstileRef.current?.reset();
     setCaptchaToken(null);
-  };
-
-  const retryCaptcha = () => {
-    setCaptchaFailed(false);
-    setCaptchaLoaded(false);
-    setCaptchaToken(null);
-    setCaptchaChecking(false);
-    setError("");
-    setTurnstileKey((value) => value + 1);
   };
 
   const handleCaptchaSuccess = async (token: string) => {
@@ -127,6 +130,13 @@ export default function AdminLoginForm({
                   autoComplete="username"
                   placeholder="Masukkan username"
                   aria-label="Username"
+                  ref={usernameRef}
+                  onChange={(event) => {
+                    sessionStorage.setItem(
+                      "kpk_admin_username",
+                      event.target.value,
+                    );
+                  }}
                   required
                   disabled={loading}
                   className="h-10 w-full rounded-xl border border-[#3b5b8a]/70 bg-[#081a38] pl-12 pr-4 text-xs text-white outline-none transition placeholder:text-blue-100/40 focus:border-accent focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:text-sm"
@@ -143,6 +153,13 @@ export default function AdminLoginForm({
                   autoComplete="current-password"
                   placeholder="Masukkan password"
                   aria-label="Password"
+                  ref={passwordRef}
+                  onChange={(event) => {
+                    sessionStorage.setItem(
+                      "kpk_admin_password",
+                      event.target.value,
+                    );
+                  }}
                   required
                   disabled={loading}
                   className="h-10 w-full rounded-xl border border-[#3b5b8a]/70 bg-[#081a38] pl-12 pr-12 text-xs text-white outline-none transition placeholder:text-blue-100/40 focus:border-accent focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:text-sm"
@@ -169,16 +186,15 @@ export default function AdminLoginForm({
             </div>
 
             <div className="mx-auto flex min-h-[65px] w-[88%] items-center justify-center overflow-hidden pt-1 sm:w-full">
-              {captchaFailed ? (
-                <div className="flex w-[88%] flex-col items-center gap-2 text-center sm:w-full">
-                  <button
-                    type="button"
-                    onClick={retryCaptcha}
-                    className="rounded-lg border border-white/15 px-3 py-1.5 text-[10px] font-semibold text-blue-100/75 transition hover:border-accent/50 hover:text-white sm:text-[11px]"
-                  >
-                    Muat ulang captcha
-                  </button>
+              {captchaVerified ? (
+                <div className="flex w-[88%] items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-[10px] font-medium text-emerald-100 sm:w-full sm:text-[11px]">
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  Terverifikasi
                 </div>
+              ) : captchaFailed ? (
+                <p className="w-[88%] text-center text-[11px] text-red-200 sm:w-full">
+                  Captcha gagal dimuat, refresh halaman.
+                </p>
               ) : siteKey ? (
                 <div className="relative flex w-full items-center justify-center">
                   {(!captchaLoaded || captchaChecking) && (
@@ -201,7 +217,6 @@ export default function AdminLoginForm({
                     }`}
                   >
                     <Turnstile
-                      key={turnstileKey}
                       ref={turnstileRef}
                       siteKey={siteKey}
                       className="origin-center max-[335px]:scale-[0.68] min-[336px]:max-[359px]:scale-[0.76] min-[360px]:max-[387px]:scale-[0.84] min-[388px]:max-[400px]:scale-[0.9] min-[401px]:max-[415px]:scale-[0.94] min-[416px]:max-[428px]:scale-[0.98] min-[429px]:scale-100"
@@ -213,15 +228,10 @@ export default function AdminLoginForm({
                       onWidgetLoad={() => setCaptchaLoaded(true)}
                       onSuccess={handleCaptchaSuccess}
                       onExpire={() => setCaptchaToken(null)}
-                      onError={(errorCode) => {
+                      onError={() => {
                         setCaptchaLoaded(true);
                         setCaptchaChecking(false);
                         setCaptchaFailed(true);
-                        setError(
-                          `Captcha gagal dimuat${
-                            errorCode ? ` (kode ${errorCode})` : ""
-                          }. Klik "Muat ulang captcha" atau refresh halaman.`,
-                        );
                       }}
                     />
                   </div>
