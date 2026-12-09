@@ -43,9 +43,11 @@ function GoogleIcon() {
 export default function LoginForm({
   initialError = "",
   captchaVerified: initialCaptchaVerified = false,
+  cloudflareEnabled = true,
 }: {
   initialError?: string;
   captchaVerified?: boolean;
+  cloudflareEnabled?: boolean;
 }) {
   const [deviceId, setDeviceId] = useState("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -148,7 +150,7 @@ export default function LoginForm({
       setError("Perangkat belum siap. Tunggu sebentar.");
       return;
     }
-    if (!captchaVerified && !captchaToken) {
+    if (cloudflareEnabled && !captchaVerified && !captchaToken) {
       setError("Selesaikan verifikasi captcha terlebih dahulu.");
       return;
     }
@@ -170,7 +172,7 @@ export default function LoginForm({
       setError("Perangkat belum siap. Tunggu sebentar.");
       return;
     }
-    if (!captchaVerified && !captchaToken) {
+    if (cloudflareEnabled && !captchaVerified && !captchaToken) {
       setError("Selesaikan verifikasi captcha terlebih dahulu.");
       return;
     }
@@ -195,7 +197,7 @@ export default function LoginForm({
     loading ||
     captchaChecking ||
     !deviceId ||
-    (!captchaVerified && !captchaToken);
+    (cloudflareEnabled && !captchaVerified && !captchaToken);
 
   return (
     <main
@@ -332,7 +334,8 @@ export default function LoginForm({
               </div>
             </div>
 
-            <div className="mx-auto flex min-h-[65px] w-[88%] items-center justify-center overflow-hidden pt-1 sm:w-full">
+            {cloudflareEnabled && (
+              <div className="mx-auto flex min-h-[65px] w-[88%] items-center justify-center overflow-hidden pt-1 sm:w-full">
               {captchaVerified ? (
                 <div className="flex w-[88%] items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-[10px] font-medium text-emerald-100 sm:w-full sm:text-[11px]">
                   <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -388,7 +391,8 @@ export default function LoginForm({
                   Captcha belum dikonfigurasi.
                 </p>
               )}
-            </div>
+              </div>
+            )}
 
             <button
               type="submit"

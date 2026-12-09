@@ -1,12 +1,23 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import Background from "@/components/Background";
+import MaintenancePage from "@/components/MaintenancePage";
+import { getPageStatus } from "@/lib/settings";
 
 export const metadata = {
   title: "Kebijakan Privasi",
 };
 
-export default function PrivacyPage() {
+export const dynamic = "force-dynamic";
+
+export default async function PrivacyPage() {
+  const status = await getPageStatus("privacy");
+  if (status === "hidden") notFound();
+  if (status === "maintenance") {
+    return <MaintenancePage title="Kebijakan Privasi" />;
+  }
+
   return (
     <main className="relative isolate flex flex-1 justify-center overflow-hidden bg-primary px-4 py-10 text-white sm:px-6 sm:py-14">
       <Background />

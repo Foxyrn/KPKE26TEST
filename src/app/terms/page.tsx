@@ -1,12 +1,23 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
 import Background from "@/components/Background";
+import MaintenancePage from "@/components/MaintenancePage";
+import { getPageStatus } from "@/lib/settings";
 
 export const metadata = {
   title: "Syarat dan Ketentuan",
 };
 
-export default function TermsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function TermsPage() {
+  const status = await getPageStatus("terms");
+  if (status === "hidden") notFound();
+  if (status === "maintenance") {
+    return <MaintenancePage title="Syarat dan Ketentuan" />;
+  }
+
   return (
     <main className="relative isolate flex flex-1 justify-center overflow-hidden bg-primary px-4 py-10 text-white sm:px-6 sm:py-14">
       <Background />

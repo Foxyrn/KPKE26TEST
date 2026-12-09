@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { createHmac, timingSafeEqual } from "crypto";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { getCloudflareEnabled } from "@/lib/settings";
 
 const COOKIE_NAME = "captcha_ok";
 const MAX_AGE = 60 * 15;
@@ -63,6 +64,7 @@ export async function isCaptchaVerified(): Promise<boolean> {
 export type CaptchaCheck = { ok: true } | { ok: false; expired?: boolean };
 
 export async function requireCaptcha(token: string): Promise<CaptchaCheck> {
+  if (!(await getCloudflareEnabled())) return { ok: true };
   if (await isCaptchaVerified()) return { ok: true };
   if (!token) return { ok: false, expired: true };
 

@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Settings,
   UserRound,
   Users,
   X,
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { href: "/admin/voters", label: "Pemilih", icon: Users },
   { href: "/admin/candidates", label: "Kandidat", icon: UserRound },
   { href: "/admin/results", label: "Hasil Suara", icon: BarChart3 },
+  { href: "/admin/settings", label: "Pengaturan", icon: Settings },
 ];
 
 export default function AdminShell({
