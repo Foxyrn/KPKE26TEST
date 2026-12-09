@@ -6,8 +6,11 @@ type VoterLite = { nim: string; has_voted: boolean };
 type VoterDbRow = {
   nim: string;
   name: string;
+  password_hash: string;
   has_voted: boolean;
   device_id: string | null;
+  telegram_chat_id: number | string | null;
+  created_at: string | null;
 };
 
 type CandidateDbRow = {
@@ -38,8 +41,11 @@ export type AdminCandidateDetail = AdminCandidate & {
 export type AdminVoter = {
   nim: string;
   name: string;
+  passwordHash: string;
   hasVoted: boolean;
-  deviceLocked: boolean;
+  deviceId: string | null;
+  telegramChatId: number | string | null;
+  createdAt: string | null;
 };
 
 export type AdminOverview = {
@@ -154,14 +160,19 @@ export async function getVotersList(): Promise<AdminVoter[]> {
     const admin = getSupabaseAdmin();
     const { data } = await admin
       .from("voters")
-      .select("nim, name, has_voted, device_id")
+      .select(
+        "nim, name, password_hash, has_voted, device_id, telegram_chat_id, created_at",
+      )
       .order("nim", { ascending: true });
 
     return ((data ?? []) as VoterDbRow[]).map((voter) => ({
       nim: voter.nim,
       name: voter.name,
+      passwordHash: voter.password_hash,
       hasVoted: Boolean(voter.has_voted),
-      deviceLocked: Boolean(voter.device_id),
+      deviceId: voter.device_id,
+      telegramChatId: voter.telegram_chat_id,
+      createdAt: voter.created_at,
     }));
   } catch {
     return [];
