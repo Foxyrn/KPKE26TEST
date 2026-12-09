@@ -10,6 +10,7 @@ type VoterDbRow = {
   has_voted: boolean;
   device_id: string | null;
   telegram_chat_id: number | string | null;
+  fixed_token: string | null;
   created_at: string | null;
 };
 
@@ -45,7 +46,13 @@ export type AdminVoter = {
   hasVoted: boolean;
   deviceId: string | null;
   telegramChatId: number | string | null;
+  fixedToken: string | null;
   createdAt: string | null;
+};
+
+export type VoterToken = {
+  token: string;
+  isUsed: boolean;
 };
 
 export type AdminOverview = {
@@ -161,7 +168,7 @@ export async function getVotersList(): Promise<AdminVoter[]> {
     const { data } = await admin
       .from("voters")
       .select(
-        "nim, name, password_hash, has_voted, device_id, telegram_chat_id, created_at",
+        "nim, name, password_hash, has_voted, device_id, telegram_chat_id, fixed_token, created_at",
       )
       .order("nim", { ascending: true });
 
@@ -172,11 +179,42 @@ export async function getVotersList(): Promise<AdminVoter[]> {
       hasVoted: Boolean(voter.has_voted),
       deviceId: voter.device_id,
       telegramChatId: voter.telegram_chat_id,
+      fixedToken: voter.fixed_token,
       createdAt: voter.created_at,
     }));
   } catch {
     return [];
   }
+}
+
+export async function getVoterTokens(): Promise<Map<string, VoterToken>> {
+  const tokens = new Map<string, VoterToken>();
+
+  try {
+    const admin = getSupabaseAdmin();
+    const { data } = await admin
+      .from("voting_tokens")
+      .select("token, generated_for, is_used, created_at")
+      .not("generated_for", "is", null)
+      .order("created_at", { ascending: false });
+
+    for (const row of (data ?? []) as {
+      token: string;
+      generated_for: string | null;
+      is_used: boolean;
+    }[]) {
+      if (row.generated_for && !tokens.has(row.generated_for)) {
+        tokens.set(row.generated_for, {
+          token: row.token,
+          isUsed: Boolean(row.is_used),
+        });
+      }
+    }
+  } catch {
+    return tokens;
+  }
+
+  return tokens;
 }
 
 export async function getCandidatesList(): Promise<AdminCandidateDetail[]> {

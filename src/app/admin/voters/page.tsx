@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 import VoterImportForms from "@/components/admin/VoterImportForms";
-import { getVotersList } from "@/lib/admin-data";
+import { getVoterTokens, getVotersList } from "@/lib/admin-data";
 import { getAdminSession } from "@/lib/admin-session";
 
 export const metadata = {
@@ -23,7 +23,10 @@ export default async function AdminVotersPage() {
     redirect("/admin/login");
   }
 
-  const voters = await getVotersList();
+  const [voters, tokens] = await Promise.all([
+    getVotersList(),
+    getVoterTokens(),
+  ]);
   const totalVoted = voters.filter((voter) => voter.hasVoted).length;
 
   return (
@@ -43,7 +46,7 @@ export default async function AdminVotersPage() {
 
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1100px] text-left text-sm">
+            <table className="w-full min-w-[1350px] text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
                 <tr>
                   <th className="px-4 py-3 font-medium">NIM</th>
@@ -52,11 +55,15 @@ export default async function AdminVotersPage() {
                   <th className="px-4 py-3 font-medium">Status Vote</th>
                   <th className="px-4 py-3 font-medium">Device ID</th>
                   <th className="px-4 py-3 font-medium">Telegram Chat ID</th>
+                  <th className="px-4 py-3 font-medium">Token Voting</th>
+                  <th className="px-4 py-3 font-medium">Fixed Token</th>
                   <th className="px-4 py-3 font-medium">Dibuat</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {voters.map((voter) => (
+                {voters.map((voter) => {
+                  const token = tokens.get(voter.nim);
+                  return (
                   <tr key={voter.nim} className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-mono text-sm text-slate-900">
                       {voter.nim}
@@ -92,6 +99,34 @@ export default async function AdminVotersPage() {
                     <td className="px-4 py-3 font-mono text-xs text-slate-600">
                       {voter.telegramChatId ?? "-"}
                     </td>
+                    <td className="px-4 py-3">
+                      {token ? (
+                        <div className="flex flex-col gap-1">
+                          <code className="w-fit rounded bg-slate-100 px-2 py-1 font-mono text-xs font-bold text-slate-800">
+                            {token.token}
+                          </code>
+                          <span
+                            className={`w-fit rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                              token.isUsed
+                                ? "bg-slate-100 text-slate-500"
+                                : "bg-emerald-50 text-emerald-700"
+                            }`}
+                          >
+                            {token.isUsed ? "Terpakai" : "Aktif"}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400">-</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className="block max-w-[140px] break-all font-mono text-[11px] font-bold text-slate-700"
+                        title={voter.fixedToken ?? ""}
+                      >
+                        {voter.fixedToken || "-"}
+                      </span>
+                    </td>
                     <td
                       className="px-4 py-3 text-xs text-slate-500"
                       title={voter.createdAt ?? ""}
@@ -99,12 +134,13 @@ export default async function AdminVotersPage() {
                       {formatDate(voter.createdAt)}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
 
                 {voters.length === 0 && (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={9}
                       className="px-4 py-8 text-center text-sm text-slate-500"
                     >
                       Belum ada data pemilih. Import JSON atau tambah manual di
@@ -118,8 +154,9 @@ export default async function AdminVotersPage() {
         </div>
 
         <p className="text-xs text-slate-500">
-          Password default pemilih baru adalah NIM. Pemilih yang login lewat
-          Google tidak memakai password.
+          Password baru digenerate acak 8 karakter (huruf + angka) dan
+          ditampilkan sekali saat import/tambah. Fixed Token adalah token
+          cadangan tanpa kedaluwarsa yang hanya diketahui admin.
         </p>
       </div>
     </AdminShell>

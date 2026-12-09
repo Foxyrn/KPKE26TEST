@@ -1,5 +1,6 @@
 "use server";
 
+import { randomInt } from "crypto";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/admin-session";
@@ -8,6 +9,14 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 const NIM_PATTERN = /^\d{6,20}$/;
 const DEFAULT_NAME = "Mahasiswa";
 const PASSWORD_COST = 10;
+const PASSWORD_LENGTH = 8;
+const FIXED_TOKEN_LENGTH = 12;
+
+const PASSWORD_CHARS =
+  "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+const PASSWORD_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const PASSWORD_DIGITS = "23456789";
+const TOKEN_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 type ImportEntry = {
   nim: string;
@@ -20,12 +29,44 @@ type VoterRow = {
   name: string;
   password_hash: string;
   has_voted: boolean;
+  fixed_token: string;
+};
+
+type Credential = {
+  nim: string;
+  password: string;
 };
 
 function normalizeNim(value: unknown): string | null {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const nim = String(value).trim();
   return NIM_PATTERN.test(nim) ? nim : null;
+}
+
+function generatePassword(length = PASSWORD_LENGTH): string {
+  const chars: string[] = [
+    PASSWORD_LETTERS[randomInt(PASSWORD_LETTERS.length)],
+    PASSWORD_DIGITS[randomInt(PASSWORD_DIGITS.length)],
+  ];
+
+  while (chars.length < length) {
+    chars.push(PASSWORD_CHARS[randomInt(PASSWORD_CHARS.length)]);
+  }
+
+  for (let index = chars.length - 1; index > 0; index -= 1) {
+    const swapIndex = randomInt(index + 1);
+    [chars[index], chars[swapIndex]] = [chars[swapIndex], chars[index]];
+  }
+
+  return chars.join("");
+}
+
+function generateFixedToken(length = FIXED_TOKEN_LENGTH): string {
+  let token = "";
+  for (let index = 0; index < length; index += 1) {
+    token += TOKEN_CHARS[randomInt(TOKEN_CHARS.length)];
+  }
+  return token;
 }
 
 function parseEntries(parsed: unknown): ImportEntry[] {
@@ -72,36 +113,65 @@ function parseEntries(parsed: unknown): ImportEntry[] {
   return [...unique.values()];
 }
 
-async function buildRows(entries: ImportEntry[]): Promise<VoterRow[]> {
+async function buildRows(
+  entries: ImportEntry[],
+): Promise<{ rows: VoterRow[]; credentials: Credential[] }> {
   const rows: VoterRow[] = [];
+  const credentials: Credential[] = [];
 
   for (let index = 0; index < entries.length; index += 10) {
     const chunk = entries.slice(index, index + 10);
     const hashed = await Promise.all(
-      chunk.map(async (entry) => ({
-        nim: entry.nim,
-        name: entry.name || DEFAULT_NAME,
-        password_hash: await bcrypt.hash(
-          entry.password || entry.nim,
-          PASSWORD_COST,
-        ),
-        has_voted: false,
-      })),
+      chunk.map(async (entry) => {
+        const generatedPassword = entry.password ? null : generatePassword();
+        const password = entry.password || generatedPassword || "";
+
+        if (generatedPassword) {
+          credentials.push({ nim: entry.nim, password: generatedPassword });
+        }
+
+        return {
+          nim: entry.nim,
+          name: entry.name || DEFAULT_NAME,
+          password_hash: await bcrypt.hash(password, PASSWORD_COST),
+          has_voted: false,
+          fixed_token: generateFixedToken(),
+        };
+      }),
     );
     rows.push(...hashed);
   }
 
-  return rows;
+  return { rows, credentials };
 }
 
-async function upsertRows(rows: VoterRow[]): Promise<void> {
+async function findExistingNims(nims: string[]): Promise<Set<string>> {
+  const admin = getSupabaseAdmin();
+  const existing = new Set<string>();
+
+  for (let index = 0; index < nims.length; index += 500) {
+    const { data, error } = await admin
+      .from("voters")
+      .select("nim")
+      .in("nim", nims.slice(index, index + 500));
+
+    if (error) throw new Error(error.message);
+
+    for (const row of (data ?? []) as { nim: string }[]) {
+      existing.add(row.nim);
+    }
+  }
+
+  return existing;
+}
+
+async function insertRows(rows: VoterRow[]): Promise<void> {
   const admin = getSupabaseAdmin();
 
   for (let index = 0; index < rows.length; index += 100) {
-    const { error } = await admin.from("voters").upsert(
-      rows.slice(index, index + 100),
-      { onConflict: "nim", ignoreDuplicates: true },
-    );
+    const { error } = await admin
+      .from("voters")
+      .insert(rows.slice(index, index + 100));
 
     if (error) {
       throw new Error(error.message);
@@ -120,13 +190,22 @@ export async function addVoter(formData: FormData) {
   }
 
   try {
-    const rows = await buildRows([{ nim }]);
-    await upsertRows(rows);
+    const existing = await findExistingNims([nim]);
+    if (existing.has(nim)) {
+      return { success: false, message: `NIM ${nim} sudah terdaftar.` };
+    }
+
+    const { rows, credentials } = await buildRows([{ nim }]);
+    await insertRows(rows);
     revalidatePath("/admin/voters");
     revalidatePath("/admin/dashboard");
+
     return {
       success: true,
-      message: `NIM ${nim} ditambahkan. Password default: NIM.`,
+      message: `NIM ${nim} ditambahkan. Password: ${
+        credentials[0]?.password ?? "-"
+      }`,
+      credential: credentials[0],
     };
   } catch (error) {
     return {
@@ -163,13 +242,26 @@ export async function importVoters(formData: FormData) {
   }
 
   try {
-    const rows = await buildRows(entries);
-    await upsertRows(rows);
+    const existing = await findExistingNims(entries.map((entry) => entry.nim));
+    const newEntries = entries.filter((entry) => !existing.has(entry.nim));
+
+    if (newEntries.length === 0) {
+      return {
+        success: true,
+        message: `Semua NIM sudah terdaftar (${existing.size} dilewati). Tidak ada data baru.`,
+        credentials: [],
+      };
+    }
+
+    const { rows, credentials } = await buildRows(newEntries);
+    await insertRows(rows);
     revalidatePath("/admin/voters");
     revalidatePath("/admin/dashboard");
+
     return {
       success: true,
-      message: `${rows.length} NIM diproses. Password default: NIM (atau dari file).`,
+      message: `${rows.length} NIM baru diproses. ${existing.size} NIM sudah ada dilewati.`,
+      credentials,
     };
   } catch (error) {
     return {
