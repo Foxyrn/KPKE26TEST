@@ -9,26 +9,47 @@ concurrency:
   group: deploy-production
   cancel-in-progress: true
 
+env:
+  NEXT_PUBLIC_SUPABASE_URL: https://pprlgchoaexyhqkmrjlv.supabase.co
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_qRf6UXaQV5BKL9JnBHgn-Q_q5iD-Jvx
+  NEXT_PUBLIC_BASE_URL: https://kpk26.wilcraft.web.id
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAGnN38v1rP0Fp3F_
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Deploy over SSH
-        uses: appleboy/ssh-action@v1.2.5
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: ${{ secrets.SSH_PORT || 22 }}
-          script: |
-            set -e
-            APP=/home/ubuntu/apps/kpk26
-            REPO=https://github.com/bagaslabs/KPK26.git
-            mkdir -p /home/ubuntu/apps
-            if [ ! -d "$APP/.git" ]; then
-              git clone "$REPO" "$APP"
-            fi
-            cd "$APP"
-            git fetch origin main
-            git reset --hard origin/main
-            bash scripts/deploy-vps.sh
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Package build
+        run: tar -czf /tmp/kpk26-build.tar.gz .next public package.json package-lock.json next.config.ts
+
+      - name: Setup SSH
+        uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Deploy to VPS
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
+          scp -P "$SSH_PORT" /tmp/kpk26-build.tar.gz "$SSH_USER@$SSH_HOST:/tmp/kpk26-build.tar.gz"
+          ssh -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'set -e; mkdir -p /home/ubuntu/apps/kpk26; cd /home/ubuntu/apps/kpk26; rm -rf .next public package.json package-lock.json next.config.ts; tar -xzf /tmp/kpk26-build.tar.gz; npm ci; if pm2 describe kpk26 >/dev/null 2>&1; then pm2 reload kpk26 --update-env; else pm2 start npm --name kpk26 -- start; fi; pm2 save; rm -f /tmp/kpk26-build.tar.gz'
