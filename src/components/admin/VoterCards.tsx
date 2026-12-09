@@ -53,14 +53,16 @@ function Detail({
   mono,
   muted,
   copyLabel,
+  emptyLabel,
 }: {
   label: string;
   value: string | null;
   mono?: boolean;
   muted?: boolean;
   copyLabel?: string;
+  emptyLabel?: string;
 }) {
-  const text = value && value.length > 0 ? value : "-";
+  const text = value && value.length > 0 ? value : emptyLabel || "-";
 
   return (
     <div className="flex items-center gap-2">
@@ -236,7 +238,13 @@ export default function VoterCards({
                     )}
                   </div>
 
-                  <Detail label="Device ID" value={voter.deviceId} mono muted />
+                  <Detail
+                    label="Device ID"
+                    value={voter.deviceId}
+                    mono
+                    copyLabel="device ID"
+                    emptyLabel="Belum login"
+                  />
                   <Detail
                     label="Telegram"
                     value={

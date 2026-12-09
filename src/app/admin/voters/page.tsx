@@ -52,8 +52,10 @@ export default async function AdminVotersPage() {
 
         <p className="text-xs text-slate-500">
           Password asli tampil di setiap kartu (khusus admin). Password acak 8
-          karakter dibuat saat import/tambah/reset. Nonaktifkan memblokir login
-          manual dan Google berikutnya. Fixed Token tetap token cadangan tanpa
+          karakter dibuat saat import/tambah/reset. Device ID/fingerprint
+          muncul otomatis setelah pemilih login dari perangkatnya (import tidak
+          bisa mengetahui perangkat). Nonaktifkan memblokir login manual dan
+          Google berikutnya. Fixed Token tetap token cadangan tanpa
           kedaluwarsa.
         </p>
       </div>
