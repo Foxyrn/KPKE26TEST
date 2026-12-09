@@ -42,8 +42,8 @@ export default function PageStatusControl({
   };
 
   return (
-    <div>
-      <div className="flex items-center gap-2">
+    <div className="w-full sm:w-auto">
+      <div className="flex w-full items-center gap-2 sm:w-auto">
         <span className="flex h-4 w-4 shrink-0 items-center justify-center">
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
@@ -55,7 +55,7 @@ export default function PageStatusControl({
           value={status}
           disabled={loading}
           onChange={(event) => handleChange(event.target.value as PageStatus)}
-          className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
+          className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60 sm:w-auto"
         >
           {OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>

@@ -33,7 +33,7 @@ export default function CloudflareSwitch({
   };
 
   return (
-    <div>
+    <div className="w-full sm:w-auto">
       <div className="flex items-center gap-3">
         <button
           type="button"
