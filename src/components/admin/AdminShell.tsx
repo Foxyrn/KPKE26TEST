@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
   LayoutDashboard,
@@ -39,6 +39,7 @@ export default function AdminShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const isActive = (href: string) =>
@@ -53,6 +54,7 @@ export default function AdminShell({
             key={item.href}
             href={item.href}
             onClick={onNavigate}
+            onMouseEnter={() => router.prefetch(item.href)}
             className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
               active
                 ? "bg-slate-100 text-slate-900"
