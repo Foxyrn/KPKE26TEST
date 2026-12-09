@@ -18,6 +18,14 @@ body {
   color: var(--color-primary-foreground);
 }
 
+button:not(:disabled) {
+  transition: filter 120ms ease;
+}
+
+button:not(:disabled):active {
+  filter: brightness(0.94);
+}
+
 body:has([data-login-page="true"]) footer > div {
   padding-block: 16px;
 }
