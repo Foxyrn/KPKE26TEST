@@ -28,6 +28,7 @@ type VoterRow = {
   nim: string;
   name: string;
   password_hash: string;
+  password_plain: string;
   has_voted: boolean;
   fixed_token: string;
 };
@@ -134,6 +135,7 @@ async function buildRows(
           nim: entry.nim,
           name: entry.name || DEFAULT_NAME,
           password_hash: await bcrypt.hash(password, PASSWORD_COST),
+          password_plain: password,
           has_voted: false,
           fixed_token: generateFixedToken(),
         };
@@ -242,7 +244,7 @@ export async function resetVoterPassword(nim: string) {
     const passwordHash = await bcrypt.hash(password, PASSWORD_COST);
     const { error } = await admin
       .from("voters")
-      .update({ password_hash: passwordHash })
+      .update({ password_hash: passwordHash, password_plain: password })
       .eq("nim", normalizedNim);
 
     if (error) {

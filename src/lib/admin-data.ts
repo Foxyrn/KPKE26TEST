@@ -7,6 +7,7 @@ type VoterDbRow = {
   nim: string;
   name: string;
   password_hash: string;
+  password_plain: string | null;
   has_voted: boolean;
   device_id: string | null;
   telegram_chat_id: number | string | null;
@@ -43,6 +44,7 @@ export type AdminVoter = {
   nim: string;
   name: string;
   passwordHash: string;
+  passwordPlain: string | null;
   hasVoted: boolean;
   deviceId: string | null;
   telegramChatId: number | string | null;
@@ -168,7 +170,7 @@ export async function getVotersList(): Promise<AdminVoter[]> {
     const { data } = await admin
       .from("voters")
       .select(
-        "nim, name, password_hash, has_voted, device_id, telegram_chat_id, fixed_token, created_at",
+        "nim, name, password_hash, password_plain, has_voted, device_id, telegram_chat_id, fixed_token, created_at",
       )
       .order("nim", { ascending: true });
 
@@ -176,6 +178,7 @@ export async function getVotersList(): Promise<AdminVoter[]> {
       nim: voter.nim,
       name: voter.name,
       passwordHash: voter.password_hash,
+      passwordPlain: voter.password_plain,
       hasVoted: Boolean(voter.has_voted),
       deviceId: voter.device_id,
       telegramChatId: voter.telegram_chat_id,

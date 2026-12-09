@@ -140,8 +140,8 @@ export default function VoterImportForms() {
             </h2>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Masukkan NIM. Password acak 8 karakter ditampilkan setelah
-            ditambahkan.
+            Masukkan NIM. Password acak 8 karakter akan tampil di kolom
+            Password tabel.
           </p>
           <input
             ref={nimRef}
@@ -179,11 +179,11 @@ export default function VoterImportForms() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-sm font-semibold text-amber-900">
-                Password baru (simpan sekarang)
+                Password baru
               </h2>
               <p className="text-xs text-amber-800/80">
-                Password hanya ditampilkan sekali. Unduh CSV sebelum
-                meninggalkan halaman.
+                Password juga tampil di kolom Password tabel Data Pemilih.
+                Unduh CSV untuk salinan cepat.
               </p>
             </div>
             <button
