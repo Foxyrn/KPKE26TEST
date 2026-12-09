@@ -42,7 +42,7 @@ export default function AdminLoginForm() {
     <main className="relative isolate flex flex-1 items-center justify-center overflow-hidden bg-primary px-4 py-10 text-white sm:px-6 sm:py-14">
       <Background blur />
 
-      <section className="relative z-10 w-full max-w-xl">
+      <section className="relative z-10 w-full max-w-2xl">
         <div className="rounded-[28px] border border-[#3b5b8a]/70 bg-gradient-to-b from-[#0c2450] to-[#081a38] p-6 shadow-[0_25px_80px_rgba(0,0,0,0.45)] sm:p-10">
           <header className="text-center">
             <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
