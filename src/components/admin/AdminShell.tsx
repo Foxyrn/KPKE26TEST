@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   Settings,
@@ -23,6 +24,14 @@ const NAV_ITEMS = [
   { href: "/admin/results", label: "Hasil Suara", icon: BarChart3 },
   { href: "/admin/settings", label: "Pengaturan", icon: Settings },
 ];
+
+function LinkPendingIndicator() {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return (
+    <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin text-blue-600" />
+  );
+}
 
 export default function AdminShell({
   children,
@@ -56,6 +65,7 @@ export default function AdminShell({
               }`}
             />
             {item.label}
+            <LinkPendingIndicator />
           </Link>
         );
       })}

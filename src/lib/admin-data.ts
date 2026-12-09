@@ -108,20 +108,42 @@ export async function getAdminOverview(): Promise<AdminOverview> {
 
   try {
     const admin = getSupabaseAdmin();
-    const [votersResult, candidatesResult] = await Promise.all([
-      admin.from("voters").select("nim, has_voted"),
+    const [totalResult, votedResult, candidatesResult] = await Promise.all([
+      admin.from("voters").select("*", { count: "exact", head: true }),
+      admin
+        .from("voters")
+        .select("*", { count: "exact", head: true })
+        .eq("has_voted", true),
       admin
         .from("candidates")
         .select("id, number, name, nim, vote_count")
         .order("number", { ascending: true }),
     ]);
 
-    const voters = (votersResult.data ?? []) as VoterLite[];
+    const totalVoters = totalResult.count ?? 0;
+    const totalVoted = votedResult.count ?? 0;
+    const totalNotVoted = totalVoters - totalVoted;
+    const participation =
+      totalVoters > 0
+        ? `${((totalVoted / totalVoters) * 100).toFixed(1)}%`
+        : "0%";
     const candidates = ((candidatesResult.data ?? []) as CandidateDbRow[]).map(
       mapCandidate,
     );
+    const totalVotes = candidates.reduce(
+      (sum, candidate) => sum + candidate.voteCount,
+      0,
+    );
 
-    return buildOverview(voters, candidates, voting);
+    return {
+      totalVoters,
+      totalVoted,
+      totalNotVoted,
+      participation,
+      totalVotes,
+      candidates,
+      voting,
+    };
   } catch {
     return buildOverview([], [], voting);
   }
