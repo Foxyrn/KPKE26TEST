@@ -168,13 +168,8 @@ export default function AdminLoginForm({
               </div>
             </div>
 
-            <div className="flex min-h-[65px] w-full items-center justify-center overflow-hidden pt-1">
-              {captchaVerified ? (
-                <div className="flex w-[88%] items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-[10px] font-medium text-emerald-100 sm:w-full sm:text-[11px]">
-                  <ShieldCheck className="h-4 w-4 shrink-0" />
-                  Terverifikasi — tidak perlu ulang 15 menit
-                </div>
-              ) : captchaFailed ? (
+            <div className="mx-auto flex min-h-[65px] w-[88%] items-center justify-center overflow-hidden pt-1 sm:w-full">
+              {captchaFailed ? (
                 <div className="flex w-[88%] flex-col items-center gap-2 text-center sm:w-full">
                   <button
                     type="button"
@@ -209,7 +204,7 @@ export default function AdminLoginForm({
                       key={turnstileKey}
                       ref={turnstileRef}
                       siteKey={siteKey}
-                      className="origin-center scale-[0.85] max-[335px]:scale-[0.76] min-[336px]:max-[359px]:scale-[0.8] min-[360px]:max-[387px]:scale-[0.9]"
+                      className="origin-center max-[335px]:scale-[0.68] min-[336px]:max-[359px]:scale-[0.76] min-[360px]:max-[387px]:scale-[0.84] min-[388px]:max-[400px]:scale-[0.9] min-[401px]:max-[415px]:scale-[0.94] min-[416px]:max-[428px]:scale-[0.98] min-[429px]:scale-100"
                       options={{
                         action: "admin-login",
                         theme: "dark",
