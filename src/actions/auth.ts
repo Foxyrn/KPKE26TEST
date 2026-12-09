@@ -44,13 +44,20 @@ export async function clientLogin(formData: FormData) {
 
   const { data: voter } = await admin
     .from("voters")
-    .select("nim, name, password_hash, device_id")
+    .select("nim, name, password_hash, device_id, is_active")
     .eq("nim", nim)
     .maybeSingle();
 
   if (!voter || !(await bcrypt.compare(password, voter.password_hash))) {
     return {
       error: "Akun Anda tidak terdaftar sebagai pemilih KPK 2026.",
+      clearForm: true,
+    };
+  }
+
+  if (voter.is_active === false) {
+    return {
+      error: "Akun Anda dinonaktifkan. Hubungi panitia.",
       clearForm: true,
     };
   }

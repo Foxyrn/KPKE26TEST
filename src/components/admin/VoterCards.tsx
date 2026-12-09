@@ -1,0 +1,281 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Check, Copy, Search, X } from "lucide-react";
+import type { AdminVoter, VoterToken } from "@/lib/admin-data";
+import ResetPasswordButton from "./ResetPasswordButton";
+import ToggleActiveButton from "./ToggleActiveButton";
+import DeleteVoterButton from "./DeleteVoterButton";
+
+function formatDate(value: string | null): string {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      window.prompt(`Salin ${label}:`, value);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      title={copied ? "Tersalin" : `Salin ${label}`}
+      aria-label={`Salin ${label}`}
+      className="shrink-0 rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+    >
+      {copied ? (
+        <Check className="h-3.5 w-3.5 text-emerald-600" />
+      ) : (
+        <Copy className="h-3.5 w-3.5" />
+      )}
+    </button>
+  );
+}
+
+function Detail({
+  label,
+  value,
+  mono,
+  muted,
+  copyLabel,
+}: {
+  label: string;
+  value: string | null;
+  mono?: boolean;
+  muted?: boolean;
+  copyLabel?: string;
+}) {
+  const text = value && value.length > 0 ? value : "-";
+
+  return (
+    <div className="flex items-center gap-2">
+      <span className="w-[76px] shrink-0 text-[11px] text-slate-500">
+        {label}
+      </span>
+      <span
+        className={`min-w-0 flex-1 truncate text-right ${
+          mono ? "font-mono" : ""
+        } ${
+          muted ? "text-[10px] text-slate-400" : "text-xs text-slate-700"
+        }`}
+        title={text}
+      >
+        {text}
+      </span>
+      {copyLabel && value ? (
+        <CopyButton value={value} label={copyLabel} />
+      ) : (
+        <span className="w-5 shrink-0" />
+      )}
+    </div>
+  );
+}
+
+export default function VoterCards({
+  voters,
+  tokens,
+}: {
+  voters: AdminVoter[];
+  tokens: Record<string, VoterToken>;
+}) {
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return voters;
+    return voters.filter(
+      (voter) =>
+        voter.name.toLowerCase().includes(q) ||
+        voter.nim.toLowerCase().includes(q),
+    );
+  }, [voters, query]);
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Cari nama atau NIM..."
+            aria-label="Cari pemilih berdasarkan nama atau NIM"
+            className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Hapus pencarian"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        <p className="text-xs text-slate-500">
+          {filtered.length} dari {voters.length} pemilih
+        </p>
+      </div>
+
+      {voters.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
+          Belum ada data pemilih. Import JSON atau tambah manual di atas.
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
+          Tidak ada pemilih yang cocok dengan &quot;{query}&quot;.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((voter) => {
+            const token = tokens[voter.nim];
+            const initial = voter.name.trim().charAt(0).toUpperCase() || "?";
+
+            return (
+              <article
+                key={voter.nim}
+                className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow-md"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-600">
+                    {initial}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3
+                      className="truncate text-sm font-semibold text-slate-900"
+                      title={voter.name}
+                    >
+                      {voter.name}
+                    </h3>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          voter.hasVoted
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-amber-50 text-amber-700"
+                        }`}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                        {voter.hasVoted ? "Sudah memilih" : "Belum memilih"}
+                      </span>
+                      {!voter.isActive && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700">
+                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                          Nonaktif
+                        </span>
+                      )}
+                      <span className="font-mono text-[11px] text-slate-500">
+                        {voter.nim}
+                      </span>
+                      <CopyButton value={voter.nim} label="NIM" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3">
+                  <Detail
+                    label="Password"
+                    value={voter.passwordPlain}
+                    mono
+                    copyLabel="password"
+                  />
+                  <Detail
+                    label="Fixed Token"
+                    value={voter.fixedToken}
+                    mono
+                    copyLabel="fixed token"
+                  />
+
+                  <div className="flex items-center gap-2">
+                    <span className="w-[76px] shrink-0 text-[11px] text-slate-500">
+                      Token Voting
+                    </span>
+                    {token ? (
+                      <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+                        <code
+                          className="truncate font-mono text-xs font-bold text-slate-800"
+                          title={token.token}
+                        >
+                          {token.token}
+                        </code>
+                        <span
+                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium ${
+                            token.isUsed
+                              ? "bg-slate-100 text-slate-500"
+                              : "bg-emerald-50 text-emerald-700"
+                          }`}
+                        >
+                          {token.isUsed ? "Terpakai" : "Aktif"}
+                        </span>
+                        <CopyButton value={token.token} label="token voting" />
+                      </div>
+                    ) : (
+                      <>
+                        <span className="flex-1 text-right text-xs text-slate-400">
+                          -
+                        </span>
+                        <span className="w-5 shrink-0" />
+                      </>
+                    )}
+                  </div>
+
+                  <Detail label="Device ID" value={voter.deviceId} mono muted />
+                  <Detail
+                    label="Telegram"
+                    value={
+                      voter.telegramChatId === null ||
+                      voter.telegramChatId === undefined
+                        ? null
+                        : String(voter.telegramChatId)
+                    }
+                    mono
+                  />
+                  <Detail
+                    label="Hash"
+                    value={voter.passwordHash}
+                    mono
+                    muted
+                  />
+                </div>
+
+                <div className="mt-auto border-t border-slate-100 pt-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ResetPasswordButton nim={voter.nim} />
+                    <ToggleActiveButton
+                      nim={voter.nim}
+                      active={voter.isActive}
+                    />
+                    <DeleteVoterButton nim={voter.nim} name={voter.name} />
+                  </div>
+                  <p
+                    className="mt-2 text-[11px] text-slate-500"
+                    title={voter.createdAt ?? ""}
+                  >
+                    Dibuat {formatDate(voter.createdAt)}
+                  </p>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}

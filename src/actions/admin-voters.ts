@@ -45,6 +45,7 @@ type BackupVoter = {
   password_plain: string | null;
   password_hash: string;
   has_voted: boolean;
+  is_active: boolean;
   device_id: string | null;
   telegram_chat_id: number | string | null;
   fixed_token: string;
@@ -305,6 +306,115 @@ export async function resetVoterPassword(nim: string) {
   }
 }
 
+export async function setVoterActive(nim: string, active: boolean) {
+  if (!(await getAdminSession())) {
+    return { success: false, message: "Sesi admin tidak valid." };
+  }
+
+  const normalizedNim = normalizeNim(nim);
+  if (!normalizedNim) {
+    return { success: false, message: "NIM tidak valid." };
+  }
+
+  try {
+    const admin = getSupabaseAdmin();
+    const { error } = await admin
+      .from("voters")
+      .update({ is_active: Boolean(active) })
+      .eq("nim", normalizedNim);
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+
+    revalidatePath("/admin/voters");
+
+    return {
+      success: true,
+      message: active
+        ? `Pemilih ${normalizedNim} diaktifkan.`
+        : `Pemilih ${normalizedNim} dinonaktifkan.`,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Gagal mengubah status.",
+    };
+  }
+}
+
+export async function deleteVoter(nim: string) {
+  if (!(await getAdminSession())) {
+    return { success: false, message: "Sesi admin tidak valid." };
+  }
+
+  const normalizedNim = normalizeNim(nim);
+  if (!normalizedNim) {
+    return { success: false, message: "NIM tidak valid." };
+  }
+
+  try {
+    const admin = getSupabaseAdmin();
+    const { error } = await admin
+      .from("voters")
+      .delete()
+      .eq("nim", normalizedNim);
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+
+    await admin
+      .from("voting_tokens")
+      .delete()
+      .eq("generated_for", normalizedNim);
+
+    revalidatePath("/admin/voters");
+    revalidatePath("/admin/dashboard");
+
+    return { success: true, message: `Pemilih ${normalizedNim} dihapus.` };
+  } catch (error) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Gagal menghapus.",
+    };
+  }
+}
+
+export async function deleteAllVoters() {
+  if (!(await getAdminSession())) {
+    return { success: false, message: "Sesi admin tidak valid." };
+  }
+
+  try {
+    const admin = getSupabaseAdmin();
+    const { error } = await admin.from("voters").delete().neq("nim", "");
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+
+    await admin.from("voting_tokens").delete().neq("token", "");
+    await admin.from("candidates").update({ vote_count: 0 }).neq("id", 0);
+
+    revalidatePath("/admin/voters");
+    revalidatePath("/admin/dashboard");
+    revalidatePath("/admin/results");
+
+    return {
+      success: true,
+      message: "Semua data pemilih dihapus dan suara kandidat direset.",
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Gagal menghapus semua data.",
+    };
+  }
+}
+
 export async function loadVotersBackup(payload: string) {
   if (!(await getAdminSession())) {
     return { success: false, message: "Sesi admin tidak valid." };
@@ -375,6 +485,8 @@ export async function loadVotersBackup(payload: string) {
       password_plain: plain,
       password_hash: passwordHash,
       has_voted: toBoolean(row.has_voted),
+      is_active:
+        row.is_active === undefined ? true : toBoolean(row.is_active),
       device_id: toTrimmedString(row.device_id),
       telegram_chat_id: toTelegramChatId(row.telegram_chat_id),
       fixed_token: toTrimmedString(row.fixed_token) ?? generateFixedToken(),

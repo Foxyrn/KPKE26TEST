@@ -80,7 +80,7 @@ export async function GET(req: Request) {
 
     const { data: voter } = await admin
       .from("voters")
-      .select("nim, name, device_id")
+      .select("nim, name, device_id, is_active")
       .eq("nim", nim)
       .maybeSingle();
 
@@ -89,6 +89,10 @@ export async function GET(req: Request) {
         req,
         "Akun Anda tidak terdaftar sebagai pemilih KPK 2026.",
       );
+    }
+
+    if (voter.is_active === false) {
+      return loginError(req, "Akun Anda dinonaktifkan. Hubungi panitia.");
     }
 
     const { data: usersOnDevice } = await admin
