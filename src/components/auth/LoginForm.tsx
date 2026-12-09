@@ -124,8 +124,8 @@ export default function LoginForm({ initialError = "" }: { initialError?: string
 
 
 return (
-  <main className="relative isolate flex h-[calc(100dvh-5rem)] w-full items-center justify-center overflow-hidden bg-primary px-8 py-3 text-white sm:px-5 sm:py-4">
-    <Background blur />
+  <main data-login-page="true" className="relative isolate flex h-[calc(100dvh-3.75rem)] w-full items-center justify-center overflow-hidden bg-primary px-8 py-3 text-white sm:h-[calc(100dvh-4.5rem)] sm:px-5 sm:py-4">
+    <Background />
 
     <section className="relative z-10 flex max-h-full w-full max-w-[400px] items-center">
       <div className="w-full overflow-hidden rounded-[22px] border border-[#3b5b8a]/70 bg-gradient-to-b from-[#0c2450] to-[#081a38] p-3 shadow-[0_25px_80px_rgba(0,0,0,0.45)] sm:rounded-[24px] sm:p-[30px]">

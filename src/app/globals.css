@@ -18,6 +18,16 @@ body {
   color: var(--color-primary-foreground);
 }
 
+body:has([data-login-page="true"]) footer > div {
+  padding-block: 16px;
+}
+
+@media (max-width: 639px) {
+  body:has([data-login-page="true"]) footer > div {
+    padding-block: 14px;
+  }
+}
+
 @keyframes lightning-flash {
   0%,
   86%,

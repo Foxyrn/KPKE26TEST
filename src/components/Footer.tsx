@@ -1,11 +1,11 @@
 
 export default function Footer() {
   return (
-    <footer className="relative z-20 mt-auto border-t border-white/10">
-      <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-1.5 px-4 py-3 text-center sm:px-6 sm:py-4 md:flex-row md:gap-2 md:text-left">
+    <footer className="relative z-20 mt-auto bg-black/50 backdrop-blur-sm">
+      <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-0.5 px-4 py-2 text-center sm:px-6 sm:py-2.5 md:flex-row md:gap-2 md:text-left">
 
         {/* Identitas KPK */}
-        <div className="flex flex-col items-center gap-0.5 md:items-start">
+        <div className="flex flex-col items-center gap-0 md:items-start">
           <p className="text-xs font-bold text-white sm:text-sm">
             KPK <span className="text-accent">2026</span>
           </p>
@@ -15,7 +15,7 @@ export default function Footer() {
         </div>
 
         {/* Developer & Copyright - Desktop only */}
-        <div className="hidden flex-col items-center gap-0.5 md:flex md:items-end">
+        <div className="hidden flex-col items-center gap-0 md:flex md:items-end">
           <a
             href="https://www.instagram.com/bagsss_w/"
             target="_blank"
