@@ -5,15 +5,34 @@ import { setVoterSession } from "@/lib/session";
 
 const MAX_ACCOUNTS_PER_DEVICE = 10;
 
+function resolveBaseUrl(req: Request): string {
+  const envBase = process.env.NEXT_PUBLIC_BASE_URL;
+  if (envBase) return envBase;
+
+  const url = new URL(req.url);
+  const proto =
+    req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
+  const host =
+    req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host;
+
+  return `${proto}://${host}`;
+}
+
+function redirectTo(req: Request, path: string) {
+  return NextResponse.redirect(new URL(path, resolveBaseUrl(req)));
+}
+
+function loginError(req: Request, message: string) {
+  return redirectTo(req, `/login?error=${encodeURIComponent(message)}`);
+}
+
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
 
   if (!code || !state) {
-    return NextResponse.redirect(
-      new URL("/login?error=Akses%20ditolak%20Google", req.url),
-    );
+    return loginError(req, "Akses ditolak Google.");
   }
 
   const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -21,9 +40,7 @@ export async function GET(req: Request) {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
 
   if (!clientId || !clientSecret || !baseUrl) {
-    return NextResponse.redirect(
-      new URL("/login?error=Login%20Google%20belum%20dikonfigurasi", req.url),
-    );
+    return loginError(req, "Login Google belum dikonfigurasi.");
   }
 
   try {
@@ -44,27 +61,21 @@ export async function GET(req: Request) {
     const email = payload?.email;
 
     if (!email || !email.endsWith("@mail.unej.ac.id")) {
-      return NextResponse.redirect(
-        new URL("/login?error=Wajib%20menggunakan%20email%20UNEJ", req.url),
-      );
+      return loginError(req, "Wajib menggunakan email @mail.unej.ac.id.");
     }
 
     const nim = email.split("@")[0];
     const [deviceId] = state.split("|");
 
     if (!deviceId) {
-      return NextResponse.redirect(
-        new URL("/rejected?reason=device", req.url),
-      );
+      return loginError(req, "Sesi perangkat tidak valid. Silakan login ulang.");
     }
 
     let admin;
     try {
       admin = getSupabaseAdmin();
     } catch {
-      return NextResponse.redirect(
-        new URL("/login?error=Server%20belum%20dikonfigurasi", req.url),
-      );
+      return loginError(req, "Server belum dikonfigurasi. Hubungi panitia.");
     }
 
     const { data: voter } = await admin
@@ -74,8 +85,9 @@ export async function GET(req: Request) {
       .maybeSingle();
 
     if (!voter) {
-      return NextResponse.redirect(
-        new URL("/rejected?reason=unregistered", req.url),
+      return loginError(
+        req,
+        "NIM Anda tidak terdaftar sebagai pemilih KPK 2026. Hubungi panitia jika ini keliru.",
       );
     }
 
@@ -91,17 +103,16 @@ export async function GET(req: Request) {
       : deviceUsers.length;
 
     if (!isRegistered && otherUsersCount >= MAX_ACCOUNTS_PER_DEVICE) {
-      return NextResponse.redirect(
-        new URL("/login?error=Perangkat%20mencapai%20batas%20login", req.url),
+      return loginError(
+        req,
+        "Perangkat ini telah mencapai batas login. Hubungi panitia.",
       );
     }
 
     if (voter.device_id && voter.device_id !== deviceId) {
-      return NextResponse.redirect(
-        new URL(
-          "/login?error=Akun%20terkunci%20di%20perangkat%20lain",
-          req.url,
-        ),
+      return loginError(
+        req,
+        "Akun ini terkunci di perangkat lain. Gunakan perangkat tersebut atau hubungi panitia.",
       );
     }
 
@@ -111,11 +122,9 @@ export async function GET(req: Request) {
 
     await setVoterSession({ nim: voter.nim, name: voter.name });
 
-    return NextResponse.redirect(new URL("/", req.url));
+    return redirectTo(req, "/");
   } catch (error) {
     console.error("Google callback error:", error);
-    return NextResponse.redirect(
-      new URL("/login?error=Gagal%20login%20Google", req.url),
-    );
+    return loginError(req, "Gagal login Google. Silakan coba lagi.");
   }
 }
