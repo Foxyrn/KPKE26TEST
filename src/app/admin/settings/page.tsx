@@ -147,16 +147,6 @@ export default async function AdminSettingsPage() {
                   </div>
                 ))}
               </div>
-
-              <div className="border-t border-slate-100 bg-slate-50 px-5 py-3">
-                <p className="text-xs leading-relaxed text-slate-500">
-                  Sembunyikan (404) membuat halaman tidak dapat diakses.
-                  Maintenance menampilkan halaman perbaikan. Halaman yang butuh
-                  login (Bilik Suara &amp; Profil) hanya menampilkan maintenance
-                  untuk pengguna yang sudah login. Menyembunyikan halaman privacy
-                  dapat memengaruhi verifikasi Google OAuth.
-                </p>
-              </div>
             </section>
           </div>
 
