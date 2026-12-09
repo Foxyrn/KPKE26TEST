@@ -86,7 +86,7 @@ export default function AnalysisPanel({
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900">Analisis</h2>
-          <LiveRefresh intervalMs={30_000} />
+          <LiveRefresh intervalMs={15_000} />
         </div>
         <p className="mt-1 text-xs text-slate-500">
           Statistik jaringan dan sumber daya server.
@@ -112,8 +112,10 @@ export default function AnalysisPanel({
             <div className="mt-3 space-y-3">
               <UsageRow
                 label="CPU"
-                value={`${system.load1.toFixed(2)} load · ${system.cpuCores} core`}
-                percent={system.cpuPercent}
+                value={`${system.cpuUsage.toFixed(0)}% · load ${system.load1.toFixed(
+                  2,
+                )} · ${system.cpuCores} core`}
+                percent={system.cpuUsage}
                 barClass="bg-blue-600"
               />
               <UsageRow
@@ -132,6 +134,10 @@ export default function AnalysisPanel({
                 percent={system.diskPercent}
                 barClass="bg-emerald-500"
               />
+              <p className="text-[10px] leading-relaxed text-slate-400">
+                CPU diukur dari sampling 200 ms. Nilai RAM dan disk dapat
+                berubah perlahan.
+              </p>
             </div>
           )}
         </section>

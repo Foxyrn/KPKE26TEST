@@ -1,8 +1,17 @@
 import os from "os";
 import { statfs } from "fs/promises";
 
+type CpuTimes = {
+  user: number;
+  nice: number;
+  sys: number;
+  idle: number;
+  irq: number;
+};
+
 export type SystemStats = {
   cpuCores: number;
+  cpuUsage: number;
   load1: number;
   load5: number;
   load15: number;
@@ -16,6 +25,26 @@ export type SystemStats = {
   uptime: number;
 };
 
+function totalCpu(times: CpuTimes): number {
+  return times.user + times.nice + times.sys + times.idle + times.irq;
+}
+
+async function sampleCpuUsage(): Promise<number> {
+  const start = os.cpus().map((cpu) => cpu.times);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const end = os.cpus().map((cpu) => cpu.times);
+
+  let idleDiff = 0;
+  let totalDiff = 0;
+
+  for (let index = 0; index < start.length; index += 1) {
+    idleDiff += end[index].idle - start[index].idle;
+    totalDiff += totalCpu(end[index]) - totalCpu(start[index]);
+  }
+
+  return totalDiff > 0 ? ((totalDiff - idleDiff) / totalDiff) * 100 : 0;
+}
+
 export async function getSystemStats(): Promise<SystemStats | null> {
   try {
     const cpuCores = os.cpus().length || 1;
@@ -24,13 +53,18 @@ export async function getSystemStats(): Promise<SystemStats | null> {
     const memFree = os.freemem();
     const memUsed = memTotal - memFree;
 
-    const disk = await statfs("/");
+    const [cpuUsage, disk] = await Promise.all([
+      sampleCpuUsage(),
+      statfs("/"),
+    ]);
+
     const diskTotal = disk.blocks * disk.bsize;
     const diskFree = disk.bavail * disk.bsize;
     const diskUsed = diskTotal - diskFree;
 
     return {
       cpuCores,
+      cpuUsage,
       load1,
       load5,
       load15,
