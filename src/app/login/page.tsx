@@ -1,8 +1,9 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import LoginForm from "@/components/auth/LoginForm";
+import MaintenancePage from "@/components/MaintenancePage";
 import { isCaptchaVerified } from "@/lib/captcha";
 import { getVoterSession } from "@/lib/session";
-import { getCloudflareEnabled } from "@/lib/settings";
+import { getCloudflareEnabled, getPageStatus } from "@/lib/settings";
 
 export const metadata = {
   title: "Masuk",
@@ -13,6 +14,12 @@ type LoginPageProps = {
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const pageStatus = await getPageStatus("login");
+  if (pageStatus === "hidden") notFound();
+  if (pageStatus === "maintenance") {
+    return <MaintenancePage title="Halaman Login" />;
+  }
+
   const session = await getVoterSession();
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : "";

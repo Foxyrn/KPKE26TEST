@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   ArrowRight,
   CheckCircle2,
@@ -9,12 +9,20 @@ import {
   Vote,
 } from "lucide-react";
 import Background from "@/components/Background";
+import MaintenancePage from "@/components/MaintenancePage";
 import VoterNavbar from "@/components/landing/VoterNavbar";
 import { formatSchedule } from "@/lib/format";
 import { getVoterSession } from "@/lib/session";
+import { getPageStatus } from "@/lib/settings";
 import { getVoterState, getVotingState } from "@/lib/voting";
 
 export default async function Home() {
+  const pageStatus = await getPageStatus("landing");
+  if (pageStatus === "hidden") notFound();
+  if (pageStatus === "maintenance") {
+    return <MaintenancePage title="Landing Page" />;
+  }
+
   const session = await getVoterSession();
   if (!session) redirect("/login");
 

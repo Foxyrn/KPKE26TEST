@@ -2,6 +2,14 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 
 export type PageStatus = "active" | "hidden" | "maintenance";
 
+export type PageKey =
+  | "privacy"
+  | "terms"
+  | "landing"
+  | "login"
+  | "voting"
+  | "profile";
+
 export async function getSetting(
   key: string,
   fallback: string,
@@ -37,7 +45,7 @@ export async function getCloudflareEnabled(): Promise<boolean> {
 }
 
 export async function getPageStatus(
-  page: "privacy" | "terms",
+  page: PageKey,
 ): Promise<PageStatus> {
   const value = await getSetting(`page_${page}_status`, "active");
   return value === "hidden" || value === "maintenance" ? value : "active";

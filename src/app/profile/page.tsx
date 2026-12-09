@@ -1,8 +1,10 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { User } from "lucide-react";
 import Background from "@/components/Background";
+import MaintenancePage from "@/components/MaintenancePage";
 import VoterNavbar from "@/components/landing/VoterNavbar";
 import { getVoterSession } from "@/lib/session";
+import { getPageStatus } from "@/lib/settings";
 import { getVoterState, getVotingState } from "@/lib/voting";
 
 export const metadata = {
@@ -10,6 +12,12 @@ export const metadata = {
 };
 
 export default async function ProfilePage() {
+  const pageStatus = await getPageStatus("profile");
+  if (pageStatus === "hidden") notFound();
+  if (pageStatus === "maintenance") {
+    return <MaintenancePage title="Profil Pemilih" />;
+  }
+
   const session = await getVoterSession();
   if (!session) redirect("/login");
 

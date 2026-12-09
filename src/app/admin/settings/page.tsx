@@ -3,7 +3,20 @@ import AdminShell from "@/components/admin/AdminShell";
 import CloudflareSwitch from "@/components/admin/CloudflareSwitch";
 import PageStatusControl from "@/components/admin/PageStatusControl";
 import { getAdminSession } from "@/lib/admin-session";
-import { getCloudflareEnabled, getPageStatus } from "@/lib/settings";
+import {
+  getCloudflareEnabled,
+  getPageStatus,
+  type PageKey,
+} from "@/lib/settings";
+
+const PAGES: { key: PageKey; label: string; path: string }[] = [
+  { key: "landing", label: "Landing Page", path: "/" },
+  { key: "login", label: "Halaman Login", path: "/login" },
+  { key: "voting", label: "Bilik Suara", path: "/voting" },
+  { key: "profile", label: "Profil Pemilih", path: "/profile" },
+  { key: "privacy", label: "Kebijakan Privasi", path: "/privacy" },
+  { key: "terms", label: "Syarat & Ketentuan", path: "/terms" },
+];
 
 export const metadata = {
   title: "Pengaturan",
@@ -14,11 +27,10 @@ export default async function AdminSettingsPage() {
     redirect("/admin/login");
   }
 
-  const [cloudflare, privacy, terms] = await Promise.all([
-    getCloudflareEnabled(),
-    getPageStatus("privacy"),
-    getPageStatus("terms"),
-  ]);
+  const cloudflare = await getCloudflareEnabled();
+  const statuses = await Promise.all(
+    PAGES.map((page) => getPageStatus(page.key)),
+  );
 
   return (
     <AdminShell>
@@ -26,7 +38,7 @@ export default async function AdminSettingsPage() {
         <header>
           <h1 className="text-2xl font-semibold text-slate-900">Pengaturan</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Atur keamanan login dan status halaman publik.
+            Atur keamanan login dan status halaman situs.
           </p>
         </header>
 
@@ -48,35 +60,35 @@ export default async function AdminSettingsPage() {
 
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-sm font-semibold text-slate-900">
-            Halaman Publik
+            Halaman Situs
           </h2>
 
           <div className="mt-4 space-y-4">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-800">
-                  Kebijakan Privasi
-                </p>
-                <p className="text-xs text-slate-500">/privacy</p>
+            {PAGES.map((page, index) => (
+              <div
+                key={page.key}
+                className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <p className="text-sm font-medium text-slate-800">
+                    {page.label}
+                  </p>
+                  <p className="text-xs text-slate-500">{page.path}</p>
+                </div>
+                <PageStatusControl
+                  page={page.key}
+                  initialStatus={statuses[index]}
+                />
               </div>
-              <PageStatusControl page="privacy" initialStatus={privacy} />
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-800">
-                  Syarat &amp; Ketentuan
-                </p>
-                <p className="text-xs text-slate-500">/terms</p>
-              </div>
-              <PageStatusControl page="terms" initialStatus={terms} />
-            </div>
+            ))}
           </div>
 
           <p className="mt-4 text-xs leading-relaxed text-slate-500">
             Sembunyikan (404) membuat halaman tidak dapat diakses. Maintenance
-            menampilkan halaman perbaikan. Catatan: menyembunyikan halaman
-            privacy dapat memengaruhi verifikasi Google OAuth.
+            menampilkan halaman perbaikan. Halaman yang butuh login (Bilik Suara
+            &amp; Profil) hanya menampilkan maintenance untuk pengguna yang sudah
+            login. Menyembunyikan halaman privacy dapat memengaruhi verifikasi
+            Google OAuth.
           </p>
         </section>
       </div>

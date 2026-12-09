@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Vote } from "lucide-react";
 import Background from "@/components/Background";
+import MaintenancePage from "@/components/MaintenancePage";
 import VoterNavbar from "@/components/landing/VoterNavbar";
 import { getVoterSession } from "@/lib/session";
+import { getPageStatus } from "@/lib/settings";
 import { getVoterState, getVotingState } from "@/lib/voting";
 
 export const metadata = {
@@ -11,6 +13,12 @@ export const metadata = {
 };
 
 export default async function VotingPage() {
+  const pageStatus = await getPageStatus("voting");
+  if (pageStatus === "hidden") notFound();
+  if (pageStatus === "maintenance") {
+    return <MaintenancePage title="Bilik Suara" />;
+  }
+
   const session = await getVoterSession();
   if (!session) redirect("/login");
 

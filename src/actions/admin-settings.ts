@@ -2,7 +2,20 @@
 
 import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/admin-session";
-import { setSetting, type PageStatus } from "@/lib/settings";
+import {
+  setSetting,
+  type PageKey,
+  type PageStatus,
+} from "@/lib/settings";
+
+const PAGE_KEYS: PageKey[] = [
+  "privacy",
+  "terms",
+  "landing",
+  "login",
+  "voting",
+  "profile",
+];
 
 export async function setCloudflareEnabled(enabled: boolean) {
   if (!(await getAdminSession())) {
@@ -28,13 +41,13 @@ export async function setCloudflareEnabled(enabled: boolean) {
 }
 
 export async function setPageStatus(
-  page: "privacy" | "terms",
+  page: PageKey,
   status: PageStatus,
 ) {
   if (!(await getAdminSession())) {
     return { success: false, message: "Sesi admin tidak valid." };
   }
-  if (page !== "privacy" && page !== "terms") {
+  if (!PAGE_KEYS.includes(page)) {
     return { success: false, message: "Halaman tidak valid." };
   }
   if (
