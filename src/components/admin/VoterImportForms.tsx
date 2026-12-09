@@ -2,11 +2,10 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Loader2, Upload, UserPlus } from "lucide-react";
+import { Loader2, Upload, UserPlus } from "lucide-react";
 import { addVoter, importVoters } from "@/actions/admin-voters";
 
 type Message = { type: "success" | "error"; text: string } | null;
-type Credential = { nim: string; password: string };
 
 const inputClass =
   "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100";
@@ -19,14 +18,10 @@ export default function VoterImportForms() {
   const [adding, setAdding] = useState(false);
   const [importMessage, setImportMessage] = useState<Message>(null);
   const [addMessage, setAddMessage] = useState<Message>(null);
-  const [generatedCredentials, setGeneratedCredentials] = useState<
-    Credential[]
-  >([]);
 
   const handleImport = async (formData: FormData) => {
     setImporting(true);
     setImportMessage(null);
-    setGeneratedCredentials([]);
     const result = await importVoters(formData);
     setImporting(false);
     setImportMessage({
@@ -34,9 +29,6 @@ export default function VoterImportForms() {
       text: result.message,
     });
     if (result.success) {
-      if ("credentials" in result && Array.isArray(result.credentials)) {
-        setGeneratedCredentials(result.credentials);
-      }
       if (fileRef.current) fileRef.current.value = "";
       router.refresh();
     }
@@ -45,7 +37,6 @@ export default function VoterImportForms() {
   const handleAdd = async (formData: FormData) => {
     setAdding(true);
     setAddMessage(null);
-    setGeneratedCredentials([]);
     const result = await addVoter(formData);
     setAdding(false);
     setAddMessage({
@@ -53,31 +44,9 @@ export default function VoterImportForms() {
       text: result.message,
     });
     if (result.success) {
-      if ("credential" in result && result.credential) {
-        setGeneratedCredentials([result.credential]);
-      }
       if (nimRef.current) nimRef.current.value = "";
       router.refresh();
     }
-  };
-
-  const downloadCsv = () => {
-    if (generatedCredentials.length === 0) return;
-    const lines = [
-      "NIM,Password",
-      ...generatedCredentials.map(
-        (credential) => `${credential.nim},${credential.password}`,
-      ),
-    ];
-    const blob = new Blob([lines.join("\n")], {
-      type: "text/csv;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "kpk26-password-baru.csv";
-    link.click();
-    URL.revokeObjectURL(url);
   };
 
   return (
@@ -140,8 +109,8 @@ export default function VoterImportForms() {
             </h2>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Masukkan NIM. Password acak 8 karakter akan tampil di kolom
-            Password tabel.
+            Masukkan NIM. Password acak 8 karakter akan tampil di kartu
+            pemilih.
           </p>
           <input
             ref={nimRef}
@@ -174,50 +143,6 @@ export default function VoterImportForms() {
         </form>
       </div>
 
-      {generatedCredentials.length > 0 && (
-        <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-amber-900">
-                Password baru
-              </h2>
-              <p className="text-xs text-amber-800/80">
-                Password juga tampil di kolom Password tabel Data Pemilih.
-                Unduh CSV untuk salinan cepat.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={downloadCsv}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-800"
-            >
-              <Download className="h-4 w-4" />
-              Download CSV
-            </button>
-          </div>
-
-          <div className="mt-3 max-h-60 overflow-auto rounded-lg border border-amber-200 bg-white">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-amber-100/70 text-amber-900">
-                <tr>
-                  <th className="p-2 font-medium">NIM</th>
-                  <th className="p-2 font-medium">Password</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-amber-100">
-                {generatedCredentials.map((credential) => (
-                  <tr key={credential.nim}>
-                    <td className="p-2 font-mono">{credential.nim}</td>
-                    <td className="p-2 font-mono font-bold">
-                      {credential.password}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
     </>
   );
 }
