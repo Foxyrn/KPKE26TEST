@@ -87,10 +87,7 @@ export default function AdminLoginForm({
   };
 
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-  const submitDisabled =
-    loading ||
-    captchaChecking ||
-    (cloudflareEnabled && !captchaVerified && !captchaToken);
+  const submitDisabled = loading || captchaChecking;
 
   return (
     <main

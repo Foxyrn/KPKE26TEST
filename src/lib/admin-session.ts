@@ -54,5 +54,11 @@ export async function getAdminSession(): Promise<boolean> {
 }
 
 export async function clearAdminSession(): Promise<void> {
-  (await cookies()).delete(COOKIE_NAME);
+  (await cookies()).set(COOKIE_NAME, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 0,
+    path: "/",
+  });
 }

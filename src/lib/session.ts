@@ -36,5 +36,11 @@ export async function setVoterSession(session: VoterSession): Promise<void> {
 }
 
 export async function clearVoterSession(): Promise<void> {
-  (await cookies()).delete(COOKIE_NAME);
+  (await cookies()).set(COOKIE_NAME, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 0,
+    path: "/",
+  });
 }

@@ -64,7 +64,7 @@ export default function AdminShell({
 
   return (
     <div className="flex flex-1 bg-slate-50 text-slate-900">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-dvh md:overflow-hidden">
         <div className="flex h-16 items-center gap-2 border-b border-slate-200 px-5">
           <Image
             src="/images/hme.png"
@@ -77,10 +77,13 @@ export default function AdminShell({
             Admin KPK 2026
           </span>
         </div>
-        <div className="flex-1 overflow-y-auto">{navigation()}</div>
+        <div className="flex-1 overflow-hidden">{navigation()}</div>
         <div className="border-t border-slate-200 p-3">
           <form action={adminLogout}>
-            <button className="flex w-full items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50">
+            <button
+              type="submit"
+              className="flex w-full items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
+            >
               <LogOut className="h-4 w-4" />
               Keluar
             </button>
@@ -111,7 +114,7 @@ export default function AdminShell({
               className="absolute inset-0 bg-slate-900/40"
               onClick={() => setMenuOpen(false)}
             />
-            <aside className="relative z-10 flex w-72 flex-col bg-white shadow-xl">
+            <aside className="relative z-10 flex h-full w-72 flex-col overflow-hidden bg-white shadow-xl">
               <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
                 <span className="text-sm font-semibold text-slate-900">
                   Admin KPK 2026
@@ -125,12 +128,15 @@ export default function AdminShell({
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto">
+              <div className="flex-1 overflow-hidden">
                 {navigation(() => setMenuOpen(false))}
               </div>
               <div className="border-t border-slate-200 p-3">
                 <form action={adminLogout}>
-                  <button className="flex w-full items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50">
+                  <button
+                    type="submit"
+                    className="flex w-full items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                  >
                     <LogOut className="h-4 w-4" />
                     Keluar
                   </button>
