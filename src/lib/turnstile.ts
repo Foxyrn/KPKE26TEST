@@ -1,5 +1,10 @@
 import { headers } from "next/headers";
 
+type TurnstileResponse = {
+  success?: boolean;
+  "error-codes"?: string[];
+};
+
 export async function verifyTurnstile(
   token: string | null | undefined,
 ): Promise<boolean> {
@@ -18,9 +23,18 @@ export async function verifyTurnstile(
       },
     );
 
-    const data = (await response.json()) as { success?: boolean };
+    const data = (await response.json()) as TurnstileResponse;
+
+    if (data.success !== true) {
+      console.error(
+        "[turnstile] verification failed:",
+        data["error-codes"]?.join(", ") ?? "unknown",
+      );
+    }
+
     return data.success === true;
-  } catch {
+  } catch (error) {
+    console.error("[turnstile] verification error:", error);
     return false;
   }
 }
