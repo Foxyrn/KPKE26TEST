@@ -1,0 +1,13 @@
+# dependencies & build output
+.git
+.next
+node_modules
+
+# local env (isi lewat dashboard Vercel, jangan upload .env)
+.env*
+
+# arsip & folder mentah
+*.tar.gz
+source
+.agents
+.claude

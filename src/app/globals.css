@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #0b1f4d;
+  --color-primary-foreground: #f8fafc;
+  --color-secondary: #e2e8f0;
+  --color-accent: #facc15;
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+@keyframes lightning-flash {
+  0%,
+  86%,
+  100% {
+    opacity: 0;
+  }
+  88% {
+    opacity: 0.85;
+  }
+  90% {
+    opacity: 0.15;
+  }
+  92% {
+    opacity: 1;
+  }
+  94% {
+    opacity: 0.2;
+  }
+  96% {
+    opacity: 0.7;
+  }
+}
+
+.lightning-flash {
+  animation: lightning-flash 7s ease-in-out infinite;
+}
+
+.lightning-flash-delayed {
+  animation: lightning-flash 9s ease-in-out 1.5s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightning-flash,
+  .lightning-flash-delayed {
+    animation: none;
+    opacity: 0.12;
+  }
+}
