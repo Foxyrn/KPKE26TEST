@@ -1,5 +1,6 @@
 import type { RequestStats } from "@/lib/request-stats";
 import type { SystemStats } from "@/lib/system-stats";
+import LiveRefresh from "@/components/admin/LiveRefresh";
 
 function formatBytes(bytes: number): string {
   const gb = bytes / 1024 ** 3;
@@ -85,9 +86,7 @@ export default function AnalysisPanel({
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900">Analisis</h2>
-          <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-            Server
-          </span>
+          <LiveRefresh intervalMs={30_000} />
         </div>
         <p className="mt-1 text-xs text-slate-500">
           Statistik jaringan dan sumber daya server.

@@ -62,7 +62,7 @@ export default async function AdminDashboardPage() {
               Ringkasan pemilihan Ketua Himpunan Mahasiswa Elektro 2026.
             </p>
           </div>
-          <LiveRefresh />
+          <LiveRefresh intervalMs={15_000} />
         </header>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

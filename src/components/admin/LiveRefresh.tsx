@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function LiveRefresh({
-  intervalMs = 30_000,
+  intervalMs = 15_000,
 }: {
   intervalMs?: number;
 }) {
@@ -24,11 +24,21 @@ export default function LiveRefresh({
       resetTimer = window.setTimeout(() => setRefreshing(false), 1_000);
     };
 
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        refresh();
+      }
+    };
+
     const interval = window.setInterval(refresh, intervalMs);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
 
     return () => {
       window.clearInterval(interval);
       window.clearTimeout(resetTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
     };
   }, [intervalMs, router]);
 
