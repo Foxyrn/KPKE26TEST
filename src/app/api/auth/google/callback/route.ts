@@ -87,7 +87,7 @@ export async function GET(req: Request) {
     if (!voter) {
       return loginError(
         req,
-        "NIM Anda tidak terdaftar sebagai pemilih KPK 2026. Hubungi panitia jika ini keliru.",
+        "Akun Anda tidak terdaftar sebagai pemilih KPK 2026.",
       );
     }
 
