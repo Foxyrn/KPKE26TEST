@@ -95,6 +95,10 @@ export default function AnalysisPanel({
     1,
     ...(requests?.byHour.map((hour) => hour.count) ?? [1]),
   );
+  const labelEvery = Math.max(
+    1,
+    Math.ceil((requests?.byHour.length ?? 1) / 6),
+  );
   const anyEnabled = networkEnabled || systemEnabled;
 
   return (
@@ -184,23 +188,29 @@ export default function AnalysisPanel({
               <p className="text-xs font-medium text-slate-600">
                 Request per jam
               </p>
-              <div className="mt-2 flex h-20 items-end gap-1">
+              <div className="mt-2 flex h-24 items-end gap-0.5">
                 {requests.byHour.map((hour) => (
                   <div
                     key={hour.key}
-                    className="flex-1 rounded-t bg-blue-500"
-                    style={{
-                      height: `${Math.max(4, (hour.count / maxHour) * 100)}%`,
-                    }}
-                    title={`${hour.label} · ${hour.count}`}
-                  />
+                    className="flex h-full min-w-0 flex-1 items-end"
+                  >
+                    <div
+                      className="w-full rounded-t-sm bg-blue-500"
+                      style={{
+                        height: `${Math.max(2, (hour.count / maxHour) * 100)}%`,
+                      }}
+                      title={`${hour.label} · ${hour.count}`}
+                    />
+                  </div>
                 ))}
               </div>
-              <div className="mt-1 flex gap-1">
-                {requests.byHour.map((hour) => (
+              <div className="mt-1 flex gap-0.5">
+                {requests.byHour.map((hour, index) => (
                   <span
                     key={hour.key}
-                    className="flex-1 text-center text-[8px] text-slate-400"
+                    className={`flex-1 text-center text-[8px] text-slate-400 ${
+                      index % labelEvery === 0 ? "" : "invisible"
+                    }`}
                   >
                     {hour.label}
                   </span>

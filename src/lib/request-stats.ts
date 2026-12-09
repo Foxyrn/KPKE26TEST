@@ -72,7 +72,7 @@ export async function getRequestStats(): Promise<RequestStats | null> {
       }
     }
 
-    const byHour = [...byHourMap.values()].slice(-12);
+    const byHour = [...byHourMap.values()].slice(-24);
     const topPaths = [...pathMap.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
