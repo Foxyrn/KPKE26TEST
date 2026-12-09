@@ -3,7 +3,7 @@ import Background from "@/components/Background";
 
 export default function NotFound() {
   return (
-    <main className="relative isolate flex h-dvh min-h-dvh flex-col items-center justify-center overflow-hidden bg-primary px-8 py-6 text-center text-white sm:px-6 sm:py-16">
+    <main className="relative isolate flex flex-1 flex-col items-center justify-center overflow-hidden bg-primary px-8 py-6 text-center text-white sm:px-6 sm:py-16">
       <Background />
       <div className="relative z-10 w-full max-w-2xl">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent sm:text-sm sm:tracking-[0.24em]">
@@ -15,9 +15,8 @@ export default function NotFound() {
           KPK <span className="text-accent">2026</span>
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-blue-100/85 sm:text-base">
-          Maaf, halaman yang Anda cari mungkin telah dipindahkan, dihapus, atau
-          tidak tersedia. Pastikan kembali URL yang Anda masukkan benar.
-        </p>
+          Maaf, halaman yang Anda cari tidak ditemukan. Silakan kembali ke halaman utama.
+          </p>
         <div className="mt-8 flex justify-center">
           <Link
             href="/"

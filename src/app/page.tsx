@@ -4,7 +4,7 @@ import Background from "@/components/Background";
 
 export default function Home() {
   return (
-    <main className="relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden bg-primary px-4 py-16 text-center text-white sm:px-6">
+    <main className="relative isolate flex flex-1 flex-col items-center justify-center overflow-hidden bg-primary px-4 py-16 text-center text-white sm:px-6">
       <Background />
       <div className="relative z-10 w-full max-w-2xl">
         <Image
