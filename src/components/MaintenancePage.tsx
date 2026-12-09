@@ -1,25 +1,30 @@
 import Link from "next/link";
-import { Wrench } from "lucide-react";
 import Background from "@/components/Background";
 
 export default function MaintenancePage({ title }: { title: string }) {
   return (
-    <main className="relative isolate flex flex-1 items-center justify-center overflow-hidden bg-primary px-4 py-12 text-white">
-      <Background blur />
-      <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/15 bg-white/10 p-8 text-center shadow-2xl backdrop-blur-md">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/20 text-amber-200">
-          <Wrench className="h-7 w-7" />
-        </div>
-        <h1 className="mt-4 text-2xl font-semibold">{title}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-blue-100/80">
-          Halaman ini sedang dalam perbaikan. Silakan kembali lagi nanti.
+    <main className="relative isolate flex flex-1 flex-col items-center justify-center overflow-hidden bg-primary px-8 py-6 text-center text-white sm:px-6 sm:py-16">
+      <Background />
+      <div className="relative z-10 w-full max-w-2xl">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent sm:text-sm sm:tracking-[0.24em]">
+          Komisi Pemilihan Ketua Himpunan Mahasiswa Elektro
         </p>
-        <Link
-          href="/login"
-          className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-accent px-6 py-3 text-sm font-bold text-primary transition hover:bg-yellow-300"
-        >
-          Kembali ke Login
-        </Link>
+        <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-5xl">
+          <span className="text-accent">Maintenance</span>
+          <span className="mx-2 font-normal text-white/70 sm:mx-3">|</span>
+          KPK <span className="text-accent">2026</span>
+        </h1>
+        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-blue-100/85 sm:text-base">
+          Halaman {title} sedang dalam perbaikan. Silakan kembali lagi nanti.
+        </p>
+        <div className="mt-8 flex justify-center">
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center rounded-xl bg-accent px-6 py-3 text-sm font-bold text-primary shadow-lg transition hover:bg-yellow-300 sm:text-base"
+          >
+            Landing Page
+          </Link>
+        </div>
       </div>
     </main>
   );
