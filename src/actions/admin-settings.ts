@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/admin-session";
 import {
   setSetting,
+  type AnalysisKind,
   type PageKey,
   type PageStatus,
 } from "@/lib/settings";
@@ -65,6 +66,33 @@ export async function setPageStatus(
     return {
       success: true,
       message: `Status halaman /${page} diperbarui.`,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Gagal mengubah pengaturan.",
+    };
+  }
+}
+
+export async function setAnalysisEnabled(
+  kind: AnalysisKind,
+  enabled: boolean,
+) {
+  if (!(await getAdminSession())) {
+    return { success: false, message: "Sesi admin tidak valid." };
+  }
+  if (kind !== "network" && kind !== "system") {
+    return { success: false, message: "Jenis analisis tidak valid." };
+  }
+
+  try {
+    await setSetting(`analysis_${kind}_enabled`, enabled ? "true" : "false");
+    revalidatePath("/admin/settings");
+    return {
+      success: true,
+      message: enabled ? "Analisis diaktifkan." : "Analisis dinonaktifkan.",
     };
   } catch (error) {
     return {

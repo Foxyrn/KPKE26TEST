@@ -1,12 +1,14 @@
 import { redirect } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 import AnalysisPanel from "@/components/admin/AnalysisPanel";
+import AnalysisToggle from "@/components/admin/AnalysisToggle";
 import CloudflareSwitch from "@/components/admin/CloudflareSwitch";
 import PageStatusControl from "@/components/admin/PageStatusControl";
 import { getAdminSession } from "@/lib/admin-session";
-import { getResultsData } from "@/lib/admin-data";
 import { getRequestStats } from "@/lib/request-stats";
+import { getSystemStats } from "@/lib/system-stats";
 import {
+  getAnalysisFlags,
   getCloudflareEnabled,
   getPageStatus,
   type PageKey,
@@ -30,11 +32,15 @@ export default async function AdminSettingsPage() {
     redirect("/admin/login");
   }
 
-  const [cloudflare, results, requestStats, statuses] = await Promise.all([
+  const [cloudflare, analysis, statuses] = await Promise.all([
     getCloudflareEnabled(),
-    getResultsData(),
-    getRequestStats(),
+    getAnalysisFlags(),
     Promise.all(PAGES.map((page) => getPageStatus(page.key))),
+  ]);
+
+  const [requestStats, systemStats] = await Promise.all([
+    analysis.network ? getRequestStats() : Promise.resolve(null),
+    analysis.system ? getSystemStats() : Promise.resolve(null),
   ]);
 
   return (
@@ -67,6 +73,48 @@ export default async function AdminSettingsPage() {
                 </div>
                 <div className="w-full sm:w-auto">
                   <CloudflareSwitch initialEnabled={cloudflare} />
+                </div>
+              </div>
+            </section>
+
+            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b border-slate-100 px-5 py-4">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Analisis
+                </h2>
+              </div>
+              <div className="divide-y divide-slate-100">
+                <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-800">
+                      Analisis Jaringan
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Statistik request dari log Nginx.
+                    </p>
+                  </div>
+                  <div className="w-full sm:w-auto">
+                    <AnalysisToggle
+                      kind="network"
+                      initialEnabled={analysis.network}
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-800">
+                      Analisis Sistem
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Penggunaan CPU, RAM, dan disk server.
+                    </p>
+                  </div>
+                  <div className="w-full sm:w-auto">
+                    <AnalysisToggle
+                      kind="system"
+                      initialEnabled={analysis.system}
+                    />
+                  </div>
                 </div>
               </div>
             </section>
@@ -112,7 +160,12 @@ export default async function AdminSettingsPage() {
             </section>
           </div>
 
-          <AnalysisPanel results={results} requests={requestStats} />
+          <AnalysisPanel
+            networkEnabled={analysis.network}
+            systemEnabled={analysis.system}
+            requests={requestStats}
+            system={systemStats}
+          />
         </div>
       </div>
     </AdminShell>

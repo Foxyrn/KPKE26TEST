@@ -10,6 +10,8 @@ export type PageKey =
   | "voting"
   | "profile";
 
+export type AnalysisKind = "network" | "system";
+
 export async function getSetting(
   key: string,
   fallback: string,
@@ -49,4 +51,18 @@ export async function getPageStatus(
 ): Promise<PageStatus> {
   const value = await getSetting(`page_${page}_status`, "active");
   return value === "hidden" || value === "maintenance" ? value : "active";
+}
+
+export async function getAnalysisFlags(): Promise<
+  Record<AnalysisKind, boolean>
+> {
+  const [network, system] = await Promise.all([
+    getSetting("analysis_network_enabled", "true"),
+    getSetting("analysis_system_enabled", "true"),
+  ]);
+
+  return {
+    network: network !== "false",
+    system: system !== "false",
+  };
 }

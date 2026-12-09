@@ -9,6 +9,7 @@ import {
   Users,
 } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
+import LiveRefresh from "@/components/admin/LiveRefresh";
 import { getAdminOverview } from "@/lib/admin-data";
 import { getAdminSession } from "@/lib/admin-session";
 import { formatSchedule } from "@/lib/format";
@@ -54,11 +55,14 @@ export default async function AdminDashboardPage() {
   return (
     <AdminShell>
       <div className="mx-auto w-full max-w-7xl space-y-6">
-        <header>
-          <h1 className="text-2xl font-semibold text-slate-900">Dashboard</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Ringkasan pemilihan Ketua Himpunan Mahasiswa Elektro 2026.
-          </p>
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">Dashboard</h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Ringkasan pemilihan Ketua Himpunan Mahasiswa Elektro 2026.
+            </p>
+          </div>
+          <LiveRefresh />
         </header>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
