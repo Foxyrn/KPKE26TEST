@@ -1,8 +1,11 @@
 import { redirect } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
+import AnalysisPanel from "@/components/admin/AnalysisPanel";
 import CloudflareSwitch from "@/components/admin/CloudflareSwitch";
 import PageStatusControl from "@/components/admin/PageStatusControl";
 import { getAdminSession } from "@/lib/admin-session";
+import { getResultsData } from "@/lib/admin-data";
+import { getRequestStats } from "@/lib/request-stats";
 import {
   getCloudflareEnabled,
   getPageStatus,
@@ -27,80 +30,90 @@ export default async function AdminSettingsPage() {
     redirect("/admin/login");
   }
 
-  const cloudflare = await getCloudflareEnabled();
-  const statuses = await Promise.all(
-    PAGES.map((page) => getPageStatus(page.key)),
-  );
+  const [cloudflare, results, requestStats, statuses] = await Promise.all([
+    getCloudflareEnabled(),
+    getResultsData(),
+    getRequestStats(),
+    Promise.all(PAGES.map((page) => getPageStatus(page.key))),
+  ]);
 
   return (
     <AdminShell>
-      <div className="w-full max-w-4xl space-y-6">
+      <div className="w-full max-w-6xl space-y-6">
         <header>
           <h1 className="text-2xl font-semibold text-slate-900">Pengaturan</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Atur keamanan login dan status halaman situs.
+            Atur keamanan login, status halaman, dan pantau analisis situs.
           </p>
         </header>
 
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-5 py-4">
-            <h2 className="text-sm font-semibold text-slate-900">Keamanan</h2>
-          </div>
-          <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-slate-800">
-                Cloudflare Turnstile
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Jika aktif, halaman login memerlukan verifikasi captcha. Jika
-                nonaktif, login dapat dilakukan tanpa captcha.
-              </p>
-            </div>
-            <div className="w-full sm:w-auto">
-              <CloudflareSwitch initialEnabled={cloudflare} />
-            </div>
-          </div>
-        </section>
-
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-5 py-4">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Halaman Situs
-            </h2>
-          </div>
-
-          <div className="divide-y divide-slate-100">
-            {PAGES.map((page, index) => (
-              <div
-                key={page.key}
-                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
-              >
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+          <div className="space-y-6">
+            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b border-slate-100 px-5 py-4">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Keamanan
+                </h2>
+              </div>
+              <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-800">
-                    {page.label}
+                    Cloudflare Turnstile
                   </p>
-                  <p className="text-xs text-slate-500">{page.path}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                    Jika aktif, halaman login memerlukan verifikasi captcha.
+                    Jika nonaktif, login dapat dilakukan tanpa captcha.
+                  </p>
                 </div>
                 <div className="w-full sm:w-auto">
-                  <PageStatusControl
-                    page={page.key}
-                    initialStatus={statuses[index]}
-                  />
+                  <CloudflareSwitch initialEnabled={cloudflare} />
                 </div>
               </div>
-            ))}
+            </section>
+
+            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b border-slate-100 px-5 py-4">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Halaman Situs
+                </h2>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {PAGES.map((page, index) => (
+                  <div
+                    key={page.key}
+                    className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-800">
+                        {page.label}
+                      </p>
+                      <p className="text-xs text-slate-500">{page.path}</p>
+                    </div>
+                    <div className="w-full sm:w-auto">
+                      <PageStatusControl
+                        page={page.key}
+                        initialStatus={statuses[index]}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-slate-100 bg-slate-50 px-5 py-3">
+                <p className="text-xs leading-relaxed text-slate-500">
+                  Sembunyikan (404) membuat halaman tidak dapat diakses.
+                  Maintenance menampilkan halaman perbaikan. Halaman yang butuh
+                  login (Bilik Suara &amp; Profil) hanya menampilkan maintenance
+                  untuk pengguna yang sudah login. Menyembunyikan halaman privacy
+                  dapat memengaruhi verifikasi Google OAuth.
+                </p>
+              </div>
+            </section>
           </div>
 
-          <div className="border-t border-slate-100 bg-slate-50 px-5 py-3">
-            <p className="text-xs leading-relaxed text-slate-500">
-              Sembunyikan (404) membuat halaman tidak dapat diakses. Maintenance
-              menampilkan halaman perbaikan. Halaman yang butuh login (Bilik
-              Suara &amp; Profil) hanya menampilkan maintenance untuk pengguna
-              yang sudah login. Menyembunyikan halaman privacy dapat memengaruhi
-              verifikasi Google OAuth.
-            </p>
-          </div>
-        </section>
+          <AnalysisPanel results={results} requests={requestStats} />
+        </div>
       </div>
     </AdminShell>
   );
