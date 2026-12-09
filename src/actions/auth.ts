@@ -46,7 +46,10 @@ export async function clientLogin(formData: FormData) {
     .maybeSingle();
 
   if (!voter || !(await bcrypt.compare(password, voter.password_hash))) {
-    return { error: "Akun Anda tidak terdaftar sebagai pemilih KPK 2026." };
+    return {
+      error: "Akun Anda tidak terdaftar sebagai pemilih KPK 2026.",
+      clearForm: true,
+    };
   }
 
   const { data: usersOnDevice } = await admin

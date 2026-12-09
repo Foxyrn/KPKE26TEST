@@ -106,6 +106,13 @@ export default function LoginForm({
     setCaptchaToken(null);
   };
 
+  const clearLoginForm = () => {
+    if (nimRef.current) nimRef.current.value = "";
+    if (passwordRef.current) passwordRef.current.value = "";
+    sessionStorage.removeItem("kpk_login_nim");
+    sessionStorage.removeItem("kpk_login_password");
+  };
+
   const handleCaptchaSuccess = async (token: string) => {
     setCaptchaToken(token);
     setCaptchaFailed(false);
@@ -176,6 +183,9 @@ export default function LoginForm({
     const result = await clientLogin(formData);
 
     if (result?.error) {
+      if ("clearForm" in result && result.clearForm) {
+        clearLoginForm();
+      }
       handleActionError(result);
     }
   };
