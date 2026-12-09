@@ -122,70 +122,86 @@ export default function LoginForm({ initialError = "" }: { initialError?: string
 
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
-  return (
-    <main className="relative isolate flex flex-1 items-center justify-center overflow-hidden bg-primary px-4 py-10 text-white sm:px-6 sm:py-14">
-      <Background blur />
 
-      <section className="relative z-10 w-full max-w-2xl">
-        <div className="rounded-[28px] border border-[#3b5b8a]/70 bg-gradient-to-b from-[#0c2450] to-[#081a38] p-6 shadow-[0_25px_80px_rgba(0,0,0,0.45)] sm:p-10">
-          <header className="text-center">
-            <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
-              Masuk untuk <span className="text-accent">Memilih</span>
-            </h1>
-            <p className="mt-3 text-sm leading-relaxed text-blue-100/75 sm:text-base">
-              Gunakan akun kampus{" "}
-              <span className="font-semibold text-white">@mail.unej.ac.id</span>
-              <br />
-              atau NIM dan password dari panitia.
-            </p>
-          </header>
+return (
+  <main className="relative isolate flex h-[calc(100dvh-5rem)] w-full items-center justify-center overflow-hidden bg-primary px-8 py-3 text-white sm:px-5 sm:py-4">
+    <Background blur />
 
-          {error && (
-            <div
-              role="alert"
-              className="mt-5 rounded-xl border border-red-400/30 bg-red-500/15 px-4 py-3 text-center text-sm font-medium text-red-100"
-            >
-              {error}
-            </div>
-          )}
+    <section className="relative z-10 flex max-h-full w-full max-w-[400px] items-center">
+      <div className="w-full overflow-hidden rounded-[22px] border border-[#3b5b8a]/70 bg-gradient-to-b from-[#0c2450] to-[#081a38] p-3 shadow-[0_25px_80px_rgba(0,0,0,0.45)] sm:rounded-[24px] sm:p-[30px]">
 
-          <form action={handleGoogle} className="mt-6">
-            <input type="hidden" name="device_id" value={deviceId} />
-            <input
-              type="hidden"
-              name="cf-turnstile-response"
-              value={captchaToken ?? ""}
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-white px-4 text-sm font-bold text-slate-900 shadow-lg transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c2450] disabled:cursor-not-allowed disabled:opacity-70 sm:h-14 sm:text-base"
-            >
-              {loading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <GoogleIcon />
-              )}
-              {loading ? "Menghubungkan..." : "Lanjut dengan Google"}
-            </button>
-          </form>
+        {/* Judul */}
+        <header className="text-center">
+          <h1 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
+            Masuk untuk <span className="text-accent">Memilih</span>
+          </h1>
 
-          <div className="my-6 flex items-center gap-4">
-            <span className="h-px flex-1 bg-white/15" />
-            <span className="text-xs font-medium text-blue-100/55">atau</span>
-            <span className="h-px flex-1 bg-white/15" />
+          <p className="mt-1.5 text-[11px] leading-relaxed text-blue-100/75 sm:text-xs">
+            Gunakan akun kampus{" "}
+            <span className="font-semibold text-white">
+              @mail.unej.ac.id
+            </span>
+            <br />
+            atau NIM dan password dari panitia.
+          </p>
+        </header>
+
+        {/* Pesan error */}
+        {error && (
+          <div
+            role="alert"
+            className="mx-auto mt-3 w-[88%] rounded-xl border border-red-400/30 bg-red-500/15 px-3 py-2 text-center text-[11px] font-medium text-red-100 sm:w-full sm:text-xs"
+          >
+            {error}
           </div>
+        )}
 
-          <form action={handleManual} className="space-y-4">
-            <input type="hidden" name="device_id" value={deviceId} />
-            <input
-              type="hidden"
-              name="cf-turnstile-response"
-              value={captchaToken ?? ""}
-            />
+        {/* Google Login */}
+        <form action={handleGoogle} className="mt-5 flex justify-center">
+          <input type="hidden" name="device_id" value={deviceId} />
+          <input
+            type="hidden"
+            name="cf-turnstile-response"
+            value={captchaToken ?? ""}
+          />
 
+          <button
+            type="submit"
+            disabled={loading || !deviceId || !captchaToken}
+            className="flex h-10 w-[88%] items-center justify-center gap-3 rounded-xl bg-white px-4 text-[11px] font-bold text-slate-900 shadow-lg transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c2450] disabled:cursor-not-allowed disabled:opacity-70 sm:h-11 sm:w-full sm:text-xs"
+          >
+            {loading ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <GoogleIcon />
+            )}
+            {loading ? "Menghubungkan..." : "Lanjut dengan Google"}
+          </button>
+        </form>
+
+        {/* Pemisah */}
+        <div className="mx-auto my-3 flex w-[88%] items-center gap-4 sm:my-4 sm:w-full">
+          <span className="h-px flex-1 bg-white/15" />
+          <span className="text-[11px] font-medium text-blue-100/55">
+            atau
+          </span>
+          <span className="h-px flex-1 bg-white/15" />
+        </div>
+
+        {/* Login NIM */}
+        <form action={handleManual} className="space-y-3">
+          <input type="hidden" name="device_id" value={deviceId} />
+          <input
+            type="hidden"
+            name="cf-turnstile-response"
+            value={captchaToken ?? ""}
+          />
+
+          <div className="mx-auto w-[88%] space-y-3 sm:w-full">
+            {/* Input NIM */}
             <div className="relative">
               <User className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-blue-100/55" />
+
               <input
                 id="nim"
                 name="nim"
@@ -195,12 +211,15 @@ export default function LoginForm({ initialError = "" }: { initialError?: string
                 placeholder="Masukkan NIM"
                 aria-label="NIM"
                 required
-                className="h-12 w-full rounded-xl border border-[#3b5b8a]/70 bg-[#081a38] pl-12 pr-4 text-sm text-white outline-none transition placeholder:text-blue-100/40 focus:border-accent focus:ring-2 focus:ring-accent/30 sm:h-14 sm:text-base"
+                disabled={loading}
+                className="h-10 w-full rounded-xl border border-[#3b5b8a]/70 bg-[#081a38] pl-12 pr-4 text-xs text-white outline-none transition placeholder:text-blue-100/40 focus:border-accent focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:text-sm"
               />
             </div>
 
+            {/* Input Password */}
             <div className="relative">
               <Lock className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-blue-100/55" />
+
               <input
                 id="password"
                 name="password"
@@ -209,15 +228,20 @@ export default function LoginForm({ initialError = "" }: { initialError?: string
                 placeholder="Masukkan password"
                 aria-label="Password"
                 required
-                className="h-12 w-full rounded-xl border border-[#3b5b8a]/70 bg-[#081a38] pl-12 pr-12 text-sm text-white outline-none transition placeholder:text-blue-100/40 focus:border-accent focus:ring-2 focus:ring-accent/30 sm:h-14 sm:text-base"
+                disabled={loading}
+                className="h-10 w-full rounded-xl border border-[#3b5b8a]/70 bg-[#081a38] pl-12 pr-12 text-xs text-white outline-none transition placeholder:text-blue-100/40 focus:border-accent focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:text-sm"
               />
+
               <button
                 type="button"
+                disabled={loading}
                 onClick={() => setShowPassword((value) => !value)}
                 aria-label={
-                  showPassword ? "Sembunyikan password" : "Tampilkan password"
+                  showPassword
+                    ? "Sembunyikan password"
+                    : "Tampilkan password"
                 }
-                className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-blue-100/60 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-blue-100/60 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {showPassword ? (
                   <EyeOff className="h-5 w-5" />
@@ -226,65 +250,75 @@ export default function LoginForm({ initialError = "" }: { initialError?: string
                 )}
               </button>
             </div>
-
-            <div className="relative flex min-h-[70px] w-full items-center justify-center overflow-hidden">
-              {siteKey ? (
-                <>
-                  {!captchaLoaded && (
-                    <div
-                      aria-live="polite"
-                      className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 text-xs text-blue-100/55"
-                    >
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Memuat verifikasi keamanan...
-                    </div>
-                  )}
-                  <div
-                    className={`relative z-10 w-full transition-opacity duration-200 ${
-                      captchaLoaded ? "opacity-100" : "opacity-0"
-                    }`}
-                  >
-                    <Turnstile
-                      ref={turnstileRef}
-                      siteKey={siteKey}
-                      options={{
-                        action: "login",
-                        theme: "dark",
-                        size: "flexible",
-                      }}
-                      onWidgetLoad={() => setCaptchaLoaded(true)}
-                      onSuccess={(token) => setCaptchaToken(token)}
-                      onExpire={() => setCaptchaToken(null)}
-                      onError={() => {
-                        setCaptchaLoaded(true);
-                        setError("Captcha gagal dimuat. Muat ulang halaman.");
-                      }}
-                    />
-                  </div>
-                </>
-              ) : (
-                <p className="text-center text-xs text-red-200">
-                  Captcha belum dikonfigurasi.
-                </p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-bold text-primary shadow-lg transition hover:bg-yellow-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c2450] disabled:cursor-not-allowed disabled:opacity-70 sm:h-14 sm:text-base"
-            >
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              {loading ? "Memproses..." : "Masuk"}
-            </button>
-          </form>
-
-          <div className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-blue-100/60">
-            <ShieldCheck className="h-4 w-4 shrink-0" />
-            <span>Dilindungi captcha dan 1 NIM 1 suara.</span>
           </div>
+
+          {/* Cloudflare Turnstile */}
+          <div className="flex min-h-[65px] w-full items-center justify-center overflow-hidden pt-1">
+            {siteKey ? (
+              <div className="relative flex w-full items-center justify-center">
+                {!captchaLoaded && (
+                  <div
+                    aria-live="polite"
+                    className="absolute inset-0 z-20 flex items-center justify-center gap-2 text-[11px] text-blue-100/55"
+                  >
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Memuat verifikasi keamanan...
+                  </div>
+                )}
+
+                <div
+                  className={`w-full transition-opacity duration-200 ${
+                    captchaLoaded ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  <Turnstile
+                    ref={turnstileRef}
+                    siteKey={siteKey}
+                    className="origin-center scale-[0.85] max-[335px]:scale-[0.76] min-[336px]:max-[359px]:scale-[0.8] min-[360px]:max-[387px]:scale-[0.9]"
+                    options={{
+                      action: "login",
+                      theme: "dark",
+                      size: "flexible",
+                    }}
+                    onWidgetLoad={() => setCaptchaLoaded(true)}
+                    onSuccess={(token) => {
+                      setCaptchaToken(token);
+                      setError("");
+                    }}
+                    onExpire={() => setCaptchaToken(null)}
+                    onError={() => {
+                      setCaptchaLoaded(true);
+                      setError("Captcha gagal dimuat. Muat ulang halaman.");
+                    }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <p className="w-[88%] text-center text-[11px] text-red-200">
+                Captcha belum dikonfigurasi.
+              </p>
+            )}
+          </div>
+
+          {/* Tombol Masuk */}
+          <button
+            type="submit"
+            disabled={loading || !deviceId || !captchaToken}
+            className="mx-auto flex h-10 w-[88%] items-center justify-center gap-2 rounded-xl bg-accent px-4 text-[11px] font-bold text-primary shadow-lg transition hover:bg-yellow-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c2450] disabled:cursor-not-allowed disabled:opacity-70 sm:h-11 sm:w-full sm:text-xs"
+          >
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+            {loading ? "Memproses..." : "Masuk"}
+          </button>
+        </form>
+
+        {/* Informasi keamanan */}
+        <div className="mt-3 flex items-center justify-center gap-2 text-center text-[9px] text-blue-100/60 sm:mt-4 sm:text-[10px]">
+          <ShieldCheck className="h-4 w-4 shrink-0" />
+          <span>Setiap akun hanya dapat login dalam satu perangkat</span>
         </div>
-      </section>
-    </main>
-  );
+
+      </div>
+    </section>
+  </main>
+);
 }
