@@ -1,10 +1,17 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 
 export default function Footer() {
+  const pathname = usePathname();
+
+  if (pathname?.startsWith("/admin")) {
+    return null;
+  }
+
   return (
     <footer className="relative z-20 mt-auto bg-black/50 backdrop-blur-sm">
       <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-0.5 px-4 py-2 text-center sm:px-6 sm:py-2.5 md:flex-row md:gap-2 md:text-left">
-
-        {/* Identitas KPK */}
         <div className="flex flex-col items-center gap-0 md:items-start">
           <p className="text-xs font-bold text-white sm:text-sm">
             KPK <span className="text-accent">2026</span>
@@ -14,7 +21,6 @@ export default function Footer() {
           </p>
         </div>
 
-        {/* Developer & Copyright - Desktop only */}
         <div className="hidden flex-col items-center gap-0 md:flex md:items-end">
           <a
             href="https://www.instagram.com/bagsss_w/"
@@ -24,11 +30,8 @@ export default function Footer() {
           >
             Developed by <span className="font-medium text-white">Wilcraft</span>
           </a>
-          <p className="text-xs text-blue-100/60">
-            © 2026 KPK
-          </p>
+          <p className="text-xs text-blue-100/60">© 2026 KPK</p>
         </div>
-
       </div>
     </footer>
   );

@@ -5,7 +5,7 @@ import {
   BarChart3,
   CheckCircle2,
   Clock,
-  Trophy,
+  TrendingUp,
   Users,
 } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
@@ -33,25 +33,21 @@ export default async function AdminDashboardPage() {
       label: "Total Pemilih",
       value: data.totalVoters,
       icon: Users,
-      tone: "text-blue-200",
     },
     {
       label: "Sudah Memilih",
       value: data.totalVoted,
       icon: CheckCircle2,
-      tone: "text-emerald-300",
     },
     {
       label: "Belum Memilih",
       value: data.totalNotVoted,
       icon: Clock,
-      tone: "text-amber-300",
     },
     {
       label: "Partisipasi",
       value: data.participation,
       icon: BarChart3,
-      tone: "text-accent",
     },
   ];
 
@@ -59,14 +55,9 @@ export default async function AdminDashboardPage() {
     <AdminShell>
       <div className="mx-auto w-full max-w-7xl space-y-6">
         <header>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
-            KPK 2026
-          </p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">
-            Dashboard Admin
-          </h1>
-          <p className="mt-1 text-sm text-blue-100/60">
-            Ringkasan pemilihan Ketua Himpunan Mahasiswa Elektro.
+          <h1 className="text-2xl font-semibold text-slate-900">Dashboard</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Ringkasan pemilihan Ketua Himpunan Mahasiswa Elektro 2026.
           </p>
         </header>
 
@@ -74,15 +65,15 @@ export default async function AdminDashboardPage() {
           {stats.map((stat) => (
             <div
               key={stat.label}
-              className="rounded-2xl border border-white/10 bg-white/5 p-5"
+              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
             >
               <div className="flex items-center justify-between">
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-100/60">
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                   {stat.label}
                 </p>
-                <stat.icon className={`h-5 w-5 ${stat.tone}`} />
+                <stat.icon className="h-4 w-4 text-slate-400" />
               </div>
-              <p className="mt-2 text-3xl font-black text-white">
+              <p className="mt-2 text-2xl font-semibold text-slate-900">
                 {stat.value}
               </p>
             </div>
@@ -90,21 +81,23 @@ export default async function AdminDashboardPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">Status Voting</h2>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Status Voting
+              </h2>
               <span
-                className={`rounded-full px-3 py-1 text-xs font-bold ${
+                className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                   isOpen
-                    ? "bg-emerald-500/20 text-emerald-100"
-                    : "bg-red-500/20 text-red-100"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-red-50 text-red-700"
                 }`}
               >
                 {isOpen ? "Dibuka" : "Ditutup"}
               </span>
             </div>
 
-            <p className="mt-3 text-sm text-blue-100/70">
+            <p className="mt-3 text-sm text-slate-600">
               {data.voting.start && data.voting.end
                 ? `${formatSchedule(data.voting.start)} – ${formatSchedule(
                     data.voting.end,
@@ -112,28 +105,32 @@ export default async function AdminDashboardPage() {
                 : "Jadwal belum diatur."}
             </p>
 
-            <div className="mt-4 rounded-xl border border-white/10 bg-[#06152d] p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-100/60">
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Perolehan suara sah
               </p>
-              <p className="mt-1 text-2xl font-black">{data.totalVotes}</p>
+              <p className="mt-1 text-2xl font-semibold text-slate-900">
+                {data.totalVotes}
+              </p>
             </div>
 
             {leading && data.totalVotes > 0 && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-accent/20 bg-accent/10 p-3 text-sm">
-                <Trophy className="h-4 w-4 shrink-0 text-accent" />
-                <span className="text-blue-100/80">Sementara memimpin:</span>
-                <span className="font-bold text-white">
+              <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                <TrendingUp className="h-4 w-4 shrink-0 text-amber-600" />
+                <span className="text-slate-600">Sementara memimpin:</span>
+                <span className="font-medium text-slate-900">
                   Paslon {leading.number} · {leading.name}
                 </span>
               </div>
             )}
           </section>
 
-          <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
-            <h2 className="text-lg font-bold">Perolehan Suara</h2>
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Perolehan Suara
+            </h2>
             {data.candidates.length === 0 ? (
-              <p className="mt-4 text-sm text-blue-100/60">
+              <p className="mt-4 text-sm text-slate-500">
                 Belum ada kandidat.
               </p>
             ) : (
@@ -147,16 +144,16 @@ export default async function AdminDashboardPage() {
                   return (
                     <div key={candidate.id}>
                       <div className="mb-1 flex items-center justify-between gap-2 text-sm">
-                        <span className="font-semibold text-white">
+                        <span className="font-medium text-slate-900">
                           No. {candidate.number} · {candidate.name}
                         </span>
-                        <span className="shrink-0 text-blue-100/60">
+                        <span className="shrink-0 text-slate-500">
                           {candidate.voteCount} ({percent.toFixed(1)}%)
                         </span>
                       </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                         <div
-                          className="h-full rounded-full bg-accent"
+                          className="h-full rounded-full bg-blue-600"
                           style={{ width: `${percent}%` }}
                         />
                       </div>
@@ -173,12 +170,12 @@ export default async function AdminDashboardPage() {
             {
               href: "/admin/voters",
               label: "Kelola Pemilih",
-              description: "Lihat daftar dan status pemilih.",
+              description: "Import atau tambah data pemilih.",
             },
             {
               href: "/admin/candidates",
               label: "Data Kandidat",
-              description: "Lihat pasangan calon.",
+              description: "Tambah paslon, foto, visi, dan misi.",
             },
             {
               href: "/admin/results",
@@ -189,15 +186,15 @@ export default async function AdminDashboardPage() {
             <Link
               key={item.href}
               href={item.href}
-              className="group rounded-2xl border border-white/10 bg-white/5 p-5 transition hover:border-accent/40 hover:bg-white/10"
+              className="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:bg-blue-50/30"
             >
               <div className="flex items-center justify-between">
-                <p className="font-bold text-white">{item.label}</p>
-                <ArrowRight className="h-4 w-4 text-accent transition group-hover:translate-x-1" />
+                <p className="text-sm font-medium text-slate-900">
+                  {item.label}
+                </p>
+                <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-blue-600" />
               </div>
-              <p className="mt-1 text-xs text-blue-100/60">
-                {item.description}
-              </p>
+              <p className="mt-1 text-xs text-slate-500">{item.description}</p>
             </Link>
           ))}
         </div>

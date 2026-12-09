@@ -91,7 +91,7 @@ export default function AdminLoginForm({
   return (
     <main
       data-login-page="true"
-      className="relative isolate flex h-[calc(100dvh-3.75rem)] w-full items-center justify-center overflow-hidden bg-primary px-8 py-3 text-white sm:h-[calc(100dvh-4.5rem)] sm:px-5 sm:py-4"
+      className="relative isolate flex flex-1 items-center justify-center overflow-hidden bg-primary px-8 py-6 text-white sm:px-5 sm:py-10"
     >
       <Background />
 

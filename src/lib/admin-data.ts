@@ -16,6 +16,7 @@ type CandidateDbRow = {
   name: string;
   nim: string | null;
   vote_count: number | null;
+  image_src?: string | null;
   vision?: string | null;
   mission?: string | null;
 };
@@ -25,6 +26,7 @@ export type AdminCandidate = {
   number: number;
   name: string;
   nim: string | null;
+  imageSrc: string | null;
   voteCount: number;
 };
 
@@ -96,6 +98,7 @@ function mapCandidate(row: CandidateDbRow): AdminCandidate {
     number: row.number,
     name: row.name,
     nim: row.nim,
+    imageSrc: row.image_src ?? null,
     voteCount: row.vote_count ?? 0,
   };
 }
@@ -148,7 +151,7 @@ export async function getCandidatesList(): Promise<AdminCandidateDetail[]> {
     const admin = getSupabaseAdmin();
     const { data } = await admin
       .from("candidates")
-      .select("id, number, name, nim, vision, mission, vote_count")
+      .select("id, number, name, nim, vision, mission, image_src, vote_count")
       .order("number", { ascending: true });
 
     return ((data ?? []) as CandidateDbRow[]).map((row) => ({
