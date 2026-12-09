@@ -1,0 +1,58 @@
+import { redirect } from "next/navigation";
+import { User } from "lucide-react";
+import Background from "@/components/Background";
+import VoterNavbar from "@/components/landing/VoterNavbar";
+import { getVoterSession } from "@/lib/session";
+import { getVoterState, getVotingState } from "@/lib/voting";
+
+export const metadata = {
+  title: "Profil",
+};
+
+export default async function ProfilePage() {
+  const session = await getVoterSession();
+  if (!session) redirect("/login");
+
+  const [voting, voter] = await Promise.all([
+    getVotingState(),
+    getVoterState(session.nim),
+  ]);
+
+  const name = voter?.name ?? session.name;
+  const isOpen = voting.status === "open";
+
+  return (
+    <div className="relative isolate flex flex-1 flex-col overflow-hidden bg-primary text-white">
+      <Background />
+      <VoterNavbar name={name} nim={session.nim} votingOpen={isOpen} />
+
+      <main className="relative z-10 mx-auto flex w-full max-w-md flex-1 items-center justify-center px-4 py-12 sm:px-6">
+        <div className="w-full rounded-3xl border border-white/15 bg-white/10 p-8 text-center shadow-2xl backdrop-blur-md">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-accent text-primary">
+            <User className="h-8 w-8" />
+          </div>
+          <h1 className="mt-4 text-2xl font-black">Profil Pemilih</h1>
+          <dl className="mt-6 space-y-3 text-left">
+            <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+              <dt className="text-[11px] font-semibold uppercase tracking-widest text-blue-100/60">
+                Nama
+              </dt>
+              <dd className="mt-0.5 text-sm font-bold text-white">{name}</dd>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+              <dt className="text-[11px] font-semibold uppercase tracking-widest text-blue-100/60">
+                NIM
+              </dt>
+              <dd className="mt-0.5 text-sm font-bold text-white">
+                {session.nim}
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-6 text-xs leading-relaxed text-blue-100/50">
+            Fitur ganti password akan tersedia pada tahap berikutnya.
+          </p>
+        </div>
+      </main>
+    </div>
+  );
+}

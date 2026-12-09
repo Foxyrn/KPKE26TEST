@@ -1,0 +1,34 @@
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          script: |
+            set -e
+            APP=/home/ubuntu/apps/kpk26
+            REPO=https://github.com/bagaslabs/KPK26.git
+            mkdir -p /home/ubuntu/apps
+            if [ ! -d "$APP/.git" ]; then
+              git clone "$REPO" "$APP"
+            fi
+            cd "$APP"
+            git fetch origin main
+            git reset --hard origin/main
+            bash scripts/deploy-vps.sh
