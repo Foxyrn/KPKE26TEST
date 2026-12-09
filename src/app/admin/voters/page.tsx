@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
+import ResetPasswordButton from "@/components/admin/ResetPasswordButton";
 import VoterImportForms from "@/components/admin/VoterImportForms";
 import { getVoterTokens, getVotersList } from "@/lib/admin-data";
 import { getAdminSession } from "@/lib/admin-session";
@@ -46,7 +47,7 @@ export default async function AdminVotersPage() {
 
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1350px] text-left text-sm">
+            <table className="w-full min-w-[1450px] text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
                 <tr>
                   <th className="px-4 py-3 font-medium">NIM</th>
@@ -58,6 +59,7 @@ export default async function AdminVotersPage() {
                   <th className="px-4 py-3 font-medium">Token Voting</th>
                   <th className="px-4 py-3 font-medium">Fixed Token</th>
                   <th className="px-4 py-3 font-medium">Dibuat</th>
+                  <th className="px-4 py-3 font-medium">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -133,6 +135,9 @@ export default async function AdminVotersPage() {
                     >
                       {formatDate(voter.createdAt)}
                     </td>
+                    <td className="px-4 py-3">
+                      <ResetPasswordButton nim={voter.nim} />
+                    </td>
                   </tr>
                   );
                 })}
@@ -140,7 +145,7 @@ export default async function AdminVotersPage() {
                 {voters.length === 0 && (
                   <tr>
                     <td
-                      colSpan={9}
+                      colSpan={10}
                       className="px-4 py-8 text-center text-sm text-slate-500"
                     >
                       Belum ada data pemilih. Import JSON atau tambah manual di

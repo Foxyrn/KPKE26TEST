@@ -216,6 +216,55 @@ export async function addVoter(formData: FormData) {
   }
 }
 
+export async function resetVoterPassword(nim: string) {
+  if (!(await getAdminSession())) {
+    return { success: false, message: "Sesi admin tidak valid." };
+  }
+
+  const normalizedNim = normalizeNim(nim);
+  if (!normalizedNim) {
+    return { success: false, message: "NIM tidak valid." };
+  }
+
+  try {
+    const admin = getSupabaseAdmin();
+    const { data: voter } = await admin
+      .from("voters")
+      .select("nim")
+      .eq("nim", normalizedNim)
+      .maybeSingle();
+
+    if (!voter) {
+      return { success: false, message: "NIM tidak ditemukan." };
+    }
+
+    const password = generatePassword();
+    const passwordHash = await bcrypt.hash(password, PASSWORD_COST);
+    const { error } = await admin
+      .from("voters")
+      .update({ password_hash: passwordHash })
+      .eq("nim", normalizedNim);
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+
+    revalidatePath("/admin/voters");
+
+    return {
+      success: true,
+      message: `Password NIM ${normalizedNim} berhasil direset.`,
+      credential: { nim: normalizedNim, password },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Gagal mereset password.",
+    };
+  }
+}
+
 export async function importVoters(formData: FormData) {
   if (!(await getAdminSession())) {
     return { success: false, message: "Sesi admin tidak valid." };
