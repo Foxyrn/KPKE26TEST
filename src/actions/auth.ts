@@ -5,15 +5,12 @@ import { redirect } from "next/navigation";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { clearVoterSession, setVoterSession } from "@/lib/session";
 import { requireCaptcha } from "@/lib/captcha";
-import { getPageStatus } from "@/lib/settings";
+import { assertPageActive } from "@/lib/page-guard";
 
 const MAX_ACCOUNTS_PER_DEVICE = 10;
 
 export async function clientLogin(formData: FormData) {
-  const pageStatus = await getPageStatus("login");
-  if (pageStatus !== "active") {
-    redirect("/login");
-  }
+  await assertPageActive("login");
 
   const nim = String(formData.get("nim") ?? "").trim();
   const password = String(formData.get("password") ?? "");

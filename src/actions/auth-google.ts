@@ -3,13 +3,10 @@
 import { redirect } from "next/navigation";
 import { OAuth2Client } from "google-auth-library";
 import { requireCaptcha } from "@/lib/captcha";
-import { getPageStatus } from "@/lib/settings";
+import { assertPageActive } from "@/lib/page-guard";
 
 export async function googleLogin(formData: FormData) {
-  const pageStatus = await getPageStatus("login");
-  if (pageStatus !== "active") {
-    redirect("/login");
-  }
+  await assertPageActive("login");
 
   const deviceId = String(formData.get("device_id") ?? "").trim();
   const token = String(formData.get("cf-turnstile-response") ?? "");
