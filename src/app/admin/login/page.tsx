@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import AdminLoginForm from "@/components/admin/AdminLoginForm";
 import { getAdminSession } from "@/lib/admin-session";
+import { isCaptchaVerified } from "@/lib/captcha";
 
 export const metadata = {
   title: "Login Admin",
@@ -11,5 +12,7 @@ export default async function AdminLoginPage() {
     redirect("/admin/dashboard");
   }
 
-  return <AdminLoginForm />;
+  const captchaVerified = await isCaptchaVerified();
+
+  return <AdminLoginForm captchaVerified={captchaVerified} />;
 }

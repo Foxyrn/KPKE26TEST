@@ -3,7 +3,7 @@
 import { timingSafeEqual } from "crypto";
 import { redirect } from "next/navigation";
 import { clearAdminSession, createAdminSession } from "@/lib/admin-session";
-import { verifyTurnstile } from "@/lib/turnstile";
+import { requireCaptcha } from "@/lib/captcha";
 
 function safeEqual(a: string, b: string): boolean {
   const aBuffer = Buffer.from(a);
@@ -21,9 +21,14 @@ export async function adminLogin(formData: FormData) {
     return { error: "Username dan password wajib diisi." };
   }
 
-  const isHuman = await verifyTurnstile(token);
-  if (!isHuman) {
-    return { error: "Verifikasi captcha gagal. Silakan coba lagi." };
+  const captcha = await requireCaptcha(token);
+  if (!captcha.ok) {
+    return {
+      error: captcha.expired
+        ? "Sesi captcha kedaluwarsa. Muat ulang halaman."
+        : "Verifikasi captcha gagal. Silakan coba lagi.",
+      captchaExpired: captcha.expired ?? false,
+    };
   }
 
   const expectedUsername = process.env.ADMIN_USERNAME;

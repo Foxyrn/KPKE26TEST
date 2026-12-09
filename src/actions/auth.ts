@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { clearVoterSession, setVoterSession } from "@/lib/session";
-import { verifyTurnstile } from "@/lib/turnstile";
+import { requireCaptcha } from "@/lib/captcha";
 
 const MAX_ACCOUNTS_PER_DEVICE = 10;
 
@@ -22,9 +22,14 @@ export async function clientLogin(formData: FormData) {
     return { error: "Perangkat belum siap. Muat ulang halaman." };
   }
 
-  const isHuman = await verifyTurnstile(token);
-  if (!isHuman) {
-    return { error: "Verifikasi captcha gagal. Silakan coba lagi." };
+  const captcha = await requireCaptcha(token);
+  if (!captcha.ok) {
+    return {
+      error: captcha.expired
+        ? "Sesi captcha kedaluwarsa. Muat ulang halaman."
+        : "Verifikasi captcha gagal. Silakan coba lagi.",
+      captchaExpired: captcha.expired ?? false,
+    };
   }
 
   let admin;

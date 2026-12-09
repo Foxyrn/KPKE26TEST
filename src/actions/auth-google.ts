@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { OAuth2Client } from "google-auth-library";
-import { verifyTurnstile } from "@/lib/turnstile";
+import { requireCaptcha } from "@/lib/captcha";
 
 export async function googleLogin(formData: FormData) {
   const deviceId = String(formData.get("device_id") ?? "").trim();
@@ -12,9 +12,14 @@ export async function googleLogin(formData: FormData) {
     return { error: "Perangkat belum siap. Muat ulang halaman." };
   }
 
-  const isHuman = await verifyTurnstile(token);
-  if (!isHuman) {
-    return { error: "Verifikasi captcha gagal. Silakan coba lagi." };
+  const captcha = await requireCaptcha(token);
+  if (!captcha.ok) {
+    return {
+      error: captcha.expired
+        ? "Sesi captcha kedaluwarsa. Muat ulang halaman."
+        : "Verifikasi captcha gagal. Silakan coba lagi.",
+      captchaExpired: captcha.expired ?? false,
+    };
   }
 
   const clientId = process.env.GOOGLE_CLIENT_ID;
