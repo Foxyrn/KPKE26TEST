@@ -1,29 +1,34 @@
+
 export default function Footer() {
   return (
-    <footer className="relative z-20 mt-auto border-t border-white/10 bg-primary/90 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-center sm:px-6 md:flex-row md:text-left">
+    <footer className="relative z-20 mt-auto border-t border-white/10">
+      <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-1.5 px-4 py-3 text-center sm:px-6 sm:py-4 md:flex-row md:gap-2 md:text-left">
+
+        {/* Identitas KPK */}
         <div className="flex flex-col items-center gap-0.5 md:items-start">
-          <p className="text-sm font-bold text-white">
+          <p className="text-xs font-bold text-white sm:text-sm">
             KPK <span className="text-accent">2026</span>
           </p>
-          <p className="text-[11px] leading-relaxed text-blue-100/70 sm:text-xs">
+          <p className="text-[10px] leading-relaxed text-blue-100/70 sm:text-xs">
             Komisi Pemilihan Ketua Himpunan Mahasiswa Elektro
           </p>
         </div>
 
-        <div className="flex flex-col items-center gap-0.5 md:items-end">
+        {/* Developer & Copyright - Desktop only */}
+        <div className="hidden flex-col items-center gap-0.5 md:flex md:items-end">
           <a
             href="https://www.instagram.com/bagsss_w/"
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded text-[11px] leading-relaxed text-blue-100/70 transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-primary sm:text-xs"
+            className="rounded text-xs text-blue-100/70 transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             Developed by <span className="font-medium text-white">Wilcraft</span>
           </a>
-          <p className="text-[11px] leading-relaxed text-blue-100/60 sm:text-xs">
+          <p className="text-xs text-blue-100/60">
             © 2026 KPK
           </p>
         </div>
+
       </div>
     </footer>
   );
