@@ -5,6 +5,13 @@ import AnalysisToggle from "@/components/admin/AnalysisToggle";
 import CloudflareSwitch from "@/components/admin/CloudflareSwitch";
 import PageStatusControl from "@/components/admin/PageStatusControl";
 import { getAdminSession } from "@/lib/admin-session";
+import {
+  getNetworkCache,
+  getSystemCache,
+  loadAnalysisCache,
+  setNetworkCache,
+  setSystemCache,
+} from "@/lib/analysis-cache";
 import { getRequestStats } from "@/lib/request-stats";
 import { getSystemStats } from "@/lib/system-stats";
 import {
@@ -38,10 +45,18 @@ export default async function AdminSettingsPage() {
     Promise.all(PAGES.map((page) => getPageStatus(page.key))),
   ]);
 
-  const [requestStats, systemStats] = await Promise.all([
+  await loadAnalysisCache();
+
+  const [freshNetwork, freshSystem] = await Promise.all([
     analysis.network ? getRequestStats() : Promise.resolve(null),
     analysis.system ? getSystemStats() : Promise.resolve(null),
   ]);
+
+  if (freshNetwork) await setNetworkCache(freshNetwork);
+  if (freshSystem) await setSystemCache(freshSystem);
+
+  const networkCache = getNetworkCache();
+  const systemCache = getSystemCache();
 
   return (
     <AdminShell>
@@ -153,8 +168,8 @@ export default async function AdminSettingsPage() {
           <AnalysisPanel
             networkEnabled={analysis.network}
             systemEnabled={analysis.system}
-            requests={requestStats}
-            system={systemStats}
+            network={networkCache}
+            system={systemCache}
           />
         </div>
       </div>

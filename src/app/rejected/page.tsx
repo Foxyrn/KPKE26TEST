@@ -16,8 +16,7 @@ export default function RejectedPage() {
         </div>
         <h1 className="mt-4 text-2xl font-black">Akses Ditolak</h1>
         <p className="mt-2 text-sm leading-relaxed text-blue-100/80">
-          NIM Anda tidak terdaftar dalam daftar pemilih KPK 2026. Silakan
-          hubungi panitia jika ini keliru.
+          NIM Anda tidak terdaftar dalam daftar pemilih KPK 2026.
         </p>
         <Link
           href="/login"

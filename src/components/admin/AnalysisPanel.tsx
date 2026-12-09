@@ -1,3 +1,4 @@
+import type { CachedAnalysis } from "@/lib/analysis-cache";
 import type { RequestStats } from "@/lib/request-stats";
 import type { SystemStats } from "@/lib/system-stats";
 import LiveRefresh from "@/components/admin/LiveRefresh";
@@ -14,6 +15,29 @@ function formatUptime(seconds: number): string {
   const hours = Math.floor((seconds % 86_400) / 3_600);
   if (days > 0) return `${days} hari ${hours} jam`;
   return `${hours} jam`;
+}
+
+function formatTimestamp(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  }).format(date);
+}
+
+function StatusBadge({ active }: { active: boolean }) {
+  return (
+    <span
+      className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${
+        active
+          ? "bg-emerald-50 text-emerald-700"
+          : "bg-slate-100 text-slate-500"
+      }`}
+    >
+      {active ? "Aktif" : "Nonaktif"}
+    </span>
+  );
 }
 
 function StatBox({ label, value }: { label: string; value: string | number }) {
@@ -57,169 +81,160 @@ function UsageRow({
 export default function AnalysisPanel({
   networkEnabled,
   systemEnabled,
-  requests,
+  network,
   system,
 }: {
   networkEnabled: boolean;
   systemEnabled: boolean;
-  requests: RequestStats | null;
-  system: SystemStats | null;
+  network: CachedAnalysis<RequestStats> | null;
+  system: CachedAnalysis<SystemStats> | null;
 }) {
-  const maxHour = Math.max(1, ...(requests?.byHour.map((hour) => hour.count) ?? [1]));
-
-  if (!networkEnabled && !systemEnabled) {
-    return (
-      <aside className="space-y-6">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-semibold text-slate-900">Analisis</h2>
-          <p className="mt-2 text-xs leading-relaxed text-slate-500">
-            Analisis jaringan dan sistem sedang dimatikan. Aktifkan di panel
-            Pengaturan sebelah kiri.
-          </p>
-        </section>
-      </aside>
-    );
-  }
+  const requests = network?.data ?? null;
+  const systemData = system?.data ?? null;
+  const maxHour = Math.max(
+    1,
+    ...(requests?.byHour.map((hour) => hour.count) ?? [1]),
+  );
+  const anyEnabled = networkEnabled || systemEnabled;
 
   return (
     <aside className="space-y-6">
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900">Analisis</h2>
-          <LiveRefresh intervalMs={15_000} />
+          {anyEnabled ? (
+            <LiveRefresh intervalMs={15_000} />
+          ) : (
+            <StatusBadge active={false} />
+          )}
         </div>
         <p className="mt-1 text-xs text-slate-500">
           Statistik jaringan dan sumber daya server.
         </p>
       </section>
 
-      {systemEnabled && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Sistem</h2>
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">Sistem</h2>
+          <StatusBadge active={systemEnabled} />
+        </div>
+
+        {!systemData ? (
+          <p className="mt-3 text-xs text-slate-500">Belum ada data.</p>
+        ) : (
+          <div className="mt-3 space-y-3">
+            <UsageRow
+              label="CPU"
+              value={`${systemData.cpuUsage.toFixed(0)}% · load ${systemData.load1.toFixed(
+                2,
+              )} · ${systemData.cpuCores} core`}
+              percent={systemData.cpuUsage}
+              barClass="bg-blue-600"
+            />
+            <UsageRow
+              label="RAM"
+              value={`${formatBytes(systemData.memUsed)} / ${formatBytes(
+                systemData.memTotal,
+              )} (${systemData.memPercent.toFixed(0)}%)`}
+              percent={systemData.memPercent}
+              barClass="bg-amber-500"
+            />
+            <UsageRow
+              label="Disk"
+              value={`${formatBytes(systemData.diskUsed)} / ${formatBytes(
+                systemData.diskTotal,
+              )} (${systemData.diskPercent.toFixed(0)}%)`}
+              percent={systemData.diskPercent}
+              barClass="bg-emerald-500"
+            />
+            <p className="text-[10px] leading-relaxed text-slate-400">
+              CPU diukur dari sampling 200 ms. Uptime {formatUptime(systemData.uptime)}.
+            </p>
             {system && (
-              <span className="text-[10px] text-slate-400">
-                up {formatUptime(system.uptime)}
-              </span>
+              <p className="text-[10px] text-slate-400">
+                Update terakhir: {formatTimestamp(system.at)}
+              </p>
             )}
           </div>
+        )}
+      </section>
 
-          {!system ? (
-            <p className="mt-3 text-xs text-slate-500">
-              Statistik sistem tidak tersedia di environment ini.
-            </p>
-          ) : (
-            <div className="mt-3 space-y-3">
-              <UsageRow
-                label="CPU"
-                value={`${system.cpuUsage.toFixed(0)}% · load ${system.load1.toFixed(
-                  2,
-                )} · ${system.cpuCores} core`}
-                percent={system.cpuUsage}
-                barClass="bg-blue-600"
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">Jaringan</h2>
+          <StatusBadge active={networkEnabled} />
+        </div>
+
+        {!requests ? (
+          <p className="mt-3 text-xs text-slate-500">Belum ada data.</p>
+        ) : (
+          <>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <StatBox
+                label="Total"
+                value={`${requests.total}${requests.truncated ? "+" : ""}`}
               />
-              <UsageRow
-                label="RAM"
-                value={`${formatBytes(system.memUsed)} / ${formatBytes(
-                  system.memTotal,
-                )} (${system.memPercent.toFixed(0)}%)`}
-                percent={system.memPercent}
-                barClass="bg-amber-500"
-              />
-              <UsageRow
-                label="Disk"
-                value={`${formatBytes(system.diskUsed)} / ${formatBytes(
-                  system.diskTotal,
-                )} (${system.diskPercent.toFixed(0)}%)`}
-                percent={system.diskPercent}
-                barClass="bg-emerald-500"
-              />
-              <p className="text-[10px] leading-relaxed text-slate-400">
-                CPU diukur dari sampling 200 ms. Nilai RAM dan disk dapat
-                berubah perlahan.
-              </p>
+              <StatBox label="IP unik" value={requests.uniqueIps} />
+              <StatBox label="2xx/3xx" value={requests.ok} />
+              <StatBox label="4xx" value={requests.clientError} />
+              <StatBox label="5xx" value={requests.serverError} />
             </div>
-          )}
-        </section>
-      )}
 
-      {networkEnabled && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Jaringan</h2>
-            <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-              Nginx log
-            </span>
-          </div>
-
-          {!requests ? (
-            <p className="mt-3 text-xs leading-relaxed text-slate-500">
-              Statistik request tidak tersedia (log Nginx hanya terbaca di
-              server).
-            </p>
-          ) : (
-            <>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <StatBox
-                  label="Total"
-                  value={`${requests.total}${requests.truncated ? "+" : ""}`}
-                />
-                <StatBox label="IP unik" value={requests.uniqueIps} />
-                <StatBox label="2xx/3xx" value={requests.ok} />
-                <StatBox label="4xx" value={requests.clientError} />
-                <StatBox label="5xx" value={requests.serverError} />
+            <div className="mt-4">
+              <p className="text-xs font-medium text-slate-600">
+                Request per jam
+              </p>
+              <div className="mt-2 flex h-20 items-end gap-1">
+                {requests.byHour.map((hour) => (
+                  <div
+                    key={hour.key}
+                    className="flex-1 rounded-t bg-blue-500"
+                    style={{
+                      height: `${Math.max(4, (hour.count / maxHour) * 100)}%`,
+                    }}
+                    title={`${hour.label} · ${hour.count}`}
+                  />
+                ))}
               </div>
+              <div className="mt-1 flex gap-1">
+                {requests.byHour.map((hour) => (
+                  <span
+                    key={hour.key}
+                    className="flex-1 text-center text-[8px] text-slate-400"
+                  >
+                    {hour.label}
+                  </span>
+                ))}
+              </div>
+            </div>
 
+            {requests.topPaths.length > 0 && (
               <div className="mt-4">
                 <p className="text-xs font-medium text-slate-600">
-                  Request per jam
+                  Halaman teratas
                 </p>
-                <div className="mt-2 flex h-20 items-end gap-1">
-                  {requests.byHour.map((hour) => (
-                    <div
-                      key={hour.key}
-                      className="flex-1 rounded-t bg-blue-500"
-                      style={{
-                        height: `${Math.max(4, (hour.count / maxHour) * 100)}%`,
-                      }}
-                      title={`${hour.label} · ${hour.count}`}
-                    />
-                  ))}
-                </div>
-                <div className="mt-1 flex gap-1">
-                  {requests.byHour.map((hour) => (
-                    <span
-                      key={hour.key}
-                      className="flex-1 text-center text-[8px] text-slate-400"
+                <ul className="mt-1 space-y-1">
+                  {requests.topPaths.map((item) => (
+                    <li
+                      key={item.path}
+                      className="flex items-center justify-between gap-2 text-[11px] text-slate-500"
                     >
-                      {hour.label}
-                    </span>
+                      <span className="truncate font-mono">{item.path}</span>
+                      <span className="shrink-0">{item.count}</span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
+            )}
 
-              {requests.topPaths.length > 0 && (
-                <div className="mt-4">
-                  <p className="text-xs font-medium text-slate-600">
-                    Halaman teratas
-                  </p>
-                  <ul className="mt-1 space-y-1">
-                    {requests.topPaths.map((item) => (
-                      <li
-                        key={item.path}
-                        className="flex items-center justify-between gap-2 text-[11px] text-slate-500"
-                      >
-                        <span className="truncate font-mono">{item.path}</span>
-                        <span className="shrink-0">{item.count}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      )}
+            {network && (
+              <p className="mt-3 text-[10px] text-slate-400">
+                Update terakhir: {formatTimestamp(network.at)}
+              </p>
+            )}
+          </>
+        )}
+      </section>
     </aside>
   );
 }
