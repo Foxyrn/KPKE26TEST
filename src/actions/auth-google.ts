@@ -40,7 +40,6 @@ export async function googleLogin(formData: FormData) {
       "https://www.googleapis.com/auth/userinfo.profile",
     ],
     prompt: "select_account",
-    hd: "mail.unej.ac.id",
     state,
   });
 

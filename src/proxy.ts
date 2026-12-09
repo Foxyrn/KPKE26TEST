@@ -29,6 +29,10 @@ export function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
+  if (pathname === "/privacy" || pathname === "/terms") {
+    return NextResponse.next();
+  }
+
   if (!session) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
