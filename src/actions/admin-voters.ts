@@ -11,6 +11,7 @@ const DEFAULT_NAME = "Mahasiswa";
 const PASSWORD_COST = 10;
 const PASSWORD_LENGTH = 8;
 const FIXED_TOKEN_LENGTH = 12;
+const MAX_BACKUP_LENGTH = 10 * 1024 * 1024;
 
 const PASSWORD_CHARS =
   "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
@@ -36,6 +37,18 @@ type VoterRow = {
 type Credential = {
   nim: string;
   password: string;
+};
+
+type BackupVoter = {
+  nim: string;
+  name: string;
+  password_plain: string | null;
+  password_hash: string;
+  has_voted: boolean;
+  device_id: string | null;
+  telegram_chat_id: number | string | null;
+  fixed_token: string;
+  created_at?: string;
 };
 
 function normalizeNim(value: unknown): string | null {
@@ -68,6 +81,31 @@ function generateFixedToken(length = FIXED_TOKEN_LENGTH): string {
     token += TOKEN_CHARS[randomInt(TOKEN_CHARS.length)];
   }
   return token;
+}
+
+function toTrimmedString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function toBoolean(value: unknown): boolean {
+  return value === true || value === "true" || value === 1 || value === "1";
+}
+
+function toTelegramChatId(value: unknown): number | string | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (/^-?\d+$/.test(trimmed)) return trimmed;
+  }
+  return null;
+}
+
+function toCreatedAt(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length === 0) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
 function parseEntries(parsed: unknown): ImportEntry[] {
@@ -265,6 +303,141 @@ export async function resetVoterPassword(nim: string) {
         error instanceof Error ? error.message : "Gagal mereset password.",
     };
   }
+}
+
+export async function loadVotersBackup(payload: string) {
+  if (!(await getAdminSession())) {
+    return { success: false, message: "Sesi admin tidak valid." };
+  }
+
+  if (typeof payload !== "string" || payload.trim().length === 0) {
+    return { success: false, message: "File backup kosong." };
+  }
+  if (payload.length > MAX_BACKUP_LENGTH) {
+    return { success: false, message: "File backup maksimal 10 MB." };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(payload);
+  } catch {
+    return { success: false, message: "File backup bukan JSON yang valid." };
+  }
+
+  const list: unknown[] = Array.isArray(parsed)
+    ? parsed
+    : parsed &&
+        typeof parsed === "object" &&
+        Array.isArray((parsed as { voters?: unknown }).voters)
+      ? (parsed as { voters: unknown[] }).voters
+      : [];
+
+  const unique = new Map<string, Record<string, unknown>>();
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const nim = normalizeNim(row.nim);
+    if (!nim) continue;
+    unique.set(nim, row);
+  }
+
+  if (unique.size === 0) {
+    return { success: false, message: "Tidak ada data pemilih valid di file." };
+  }
+
+  const admin = getSupabaseAdmin();
+  const rows: BackupVoter[] = [];
+  const credentials: Credential[] = [];
+
+  for (const [nim, row] of unique) {
+    const passwordPlain =
+      typeof row.password_plain === "string" && row.password_plain.length > 0
+        ? row.password_plain
+        : null;
+    let passwordHash =
+      typeof row.password_hash === "string" &&
+      /^\$2[aby]\$/.test(row.password_hash)
+        ? row.password_hash
+        : null;
+    let plain = passwordPlain;
+
+    if (!passwordHash) {
+      if (!plain) {
+        plain = generatePassword();
+        credentials.push({ nim, password: plain });
+      }
+      passwordHash = await bcrypt.hash(plain, PASSWORD_COST);
+    }
+
+    rows.push({
+      nim,
+      name: toTrimmedString(row.name) ?? DEFAULT_NAME,
+      password_plain: plain,
+      password_hash: passwordHash,
+      has_voted: toBoolean(row.has_voted),
+      device_id: toTrimmedString(row.device_id),
+      telegram_chat_id: toTelegramChatId(row.telegram_chat_id),
+      fixed_token: toTrimmedString(row.fixed_token) ?? generateFixedToken(),
+      created_at: toCreatedAt(row.created_at),
+    });
+  }
+
+  let loaded = 0;
+  let tokenChanges = 0;
+
+  for (const row of rows) {
+    let fixedToken = row.fixed_token;
+    let saved = false;
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const { error } = await admin
+        .from("voters")
+        .upsert({ ...row, fixed_token: fixedToken }, { onConflict: "nim" });
+
+      if (!error) {
+        saved = true;
+        break;
+      }
+
+      if (
+        error.code === "23505" &&
+        error.message.includes("fixed_token")
+      ) {
+        fixedToken = generateFixedToken();
+        tokenChanges += 1;
+        continue;
+      }
+
+      return {
+        success: false,
+        message: `Gagal memuat NIM ${row.nim}: ${error.message}`,
+        credentials,
+      };
+    }
+
+    if (!saved) {
+      return {
+        success: false,
+        message: `Gagal memuat NIM ${row.nim}: fixed token bentrok.`,
+        credentials,
+      };
+    }
+
+    loaded += 1;
+  }
+
+  revalidatePath("/admin/voters");
+  revalidatePath("/admin/dashboard");
+
+  const parts = [`${loaded} data pemilih dimuat/diperbarui.`];
+  if (credentials.length > 0) {
+    parts.push(`${credentials.length} password baru digenerate.`);
+  }
+  if (tokenChanges > 0) {
+    parts.push(`${tokenChanges} fixed token diganti karena bentrok.`);
+  }
+
+  return { success: true, message: parts.join(" "), credentials };
 }
 
 export async function importVoters(formData: FormData) {

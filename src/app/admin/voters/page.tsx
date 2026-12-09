@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 import ResetPasswordButton from "@/components/admin/ResetPasswordButton";
+import VoterBackup from "@/components/admin/VoterBackup";
 import VoterImportForms from "@/components/admin/VoterImportForms";
 import { getVoterTokens, getVotersList } from "@/lib/admin-data";
 import { getAdminSession } from "@/lib/admin-session";
@@ -44,6 +45,7 @@ export default async function AdminVotersPage() {
         </header>
 
         <VoterImportForms />
+        <VoterBackup voters={voters} />
 
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
