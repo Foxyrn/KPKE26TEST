@@ -1,5 +1,5 @@
 const API_BASE = "https://api.cloudflare.com/client/v4";
-const CACHE_TTL = 5 * 60 * 1000;
+const CACHE_TTL = 15 * 1000;
 
 type CfApiResponse<T> = {
   success: boolean;

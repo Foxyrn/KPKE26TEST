@@ -107,7 +107,7 @@ export default function AnalysisPanel({
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900">Analisis</h2>
           {anyEnabled ? (
-            <LiveRefresh intervalMs={15_000} />
+            <LiveRefresh intervalMs={20_000} />
           ) : (
             <StatusBadge active={false} />
           )}

@@ -499,7 +499,8 @@ export default async function CloudflarePanel() {
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3 text-[11px] text-slate-500">
         <span>
           Analytics: {analytics ? analytics.date : "tidak tersedia"} · Token
-          permissions: {zone.permissions.join(", ") || "-"}
+          permissions: {zone.permissions.join(", ") || "-"} · Auto-refresh 20
+          detik
         </span>
       </div>
     </section>
