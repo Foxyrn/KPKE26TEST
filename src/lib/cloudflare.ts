@@ -22,17 +22,6 @@ type CfZone = {
   modified_on: string;
 };
 
-type CfSetting = { id: string; value: unknown };
-
-type CfDnsRecord = {
-  id: string;
-  type: string;
-  name: string;
-  content: string;
-  proxied: boolean;
-  ttl: number;
-};
-
 type CfAnalyticsGroup = {
   dimensions: { date: string };
   sum: {
@@ -55,24 +44,6 @@ export type CloudflareAnalytics = {
   uniques: number;
 };
 
-export type CloudflareDnsRecord = {
-  type: string;
-  name: string;
-  content: string;
-  proxied: boolean;
-  ttl: number;
-};
-
-export type CloudflareSettings = {
-  ssl: string | null;
-  alwaysUseHttps: string | null;
-  developmentMode: string | null;
-  securityLevel: string | null;
-  http3: string | null;
-  brotli: string | null;
-  minTls: string | null;
-};
-
 export type CloudflareOverview = {
   configured: boolean;
   fetchedAt: string;
@@ -93,8 +64,6 @@ export type CloudflareOverview = {
     modifiedOn: string;
   } | null;
   analytics: CloudflareAnalytics | null;
-  dns: CloudflareDnsRecord[] | null;
-  settings: CloudflareSettings | null;
   warnings: string[];
 };
 
@@ -223,29 +192,6 @@ async function getAnalytics(
   }
 }
 
-function mapSettings(
-  items: CfSetting[] | null,
-): CloudflareSettings | null {
-  if (!items) return null;
-
-  const value = (id: string): string | null => {
-    const item = items.find((entry) => entry.id === id);
-    return item && item.value !== null && item.value !== undefined
-      ? String(item.value)
-      : null;
-  };
-
-  return {
-    ssl: value("ssl"),
-    alwaysUseHttps: value("always_use_https"),
-    developmentMode: value("development_mode"),
-    securityLevel: value("security_level"),
-    http3: value("http3"),
-    brotli: value("brotli"),
-    minTls: value("min_tls_version"),
-  };
-}
-
 async function fetchOverview(): Promise<CloudflareOverview> {
   const fetchedAt = new Date().toISOString();
   const { token, zoneId } = getConfig();
@@ -257,8 +203,6 @@ async function fetchOverview(): Promise<CloudflareOverview> {
       error: null,
       zone: null,
       analytics: null,
-      dns: null,
-      settings: null,
       warnings: [],
     };
   }
@@ -271,41 +215,14 @@ async function fetchOverview(): Promise<CloudflareOverview> {
       error: zoneResult.error ?? "Gagal mengambil data zona Cloudflare.",
       zone: null,
       analytics: null,
-      dns: null,
-      settings: null,
       warnings: [],
     };
   }
 
   const zone = zoneResult.data;
-  const [settingsResult, dnsResult, analyticsResult] = await Promise.all([
-    apiGet<CfSetting[]>(`/zones/${zoneId}/settings`, token),
-    apiGet<CfDnsRecord[]>(`/zones/${zoneId}/dns_records?per_page=100`, token),
-    getAnalytics(token, zoneId),
-  ]);
-
+  const analyticsResult = await getAnalytics(token, zoneId);
   const warnings: string[] = [];
-  const settings = mapSettings(settingsResult.data);
-  const dns = dnsResult.data
-    ? dnsResult.data.map((record) => ({
-        type: record.type,
-        name: record.name,
-        content: record.content,
-        proxied: Boolean(record.proxied),
-        ttl: record.ttl,
-      }))
-    : null;
 
-  if (!settings) {
-    warnings.push(
-      `Pengaturan SSL/DNS tidak tersedia: ${settingsResult.error}. Tambahkan izin "Zone Settings:Read" pada token.`,
-    );
-  }
-  if (!dns) {
-    warnings.push(
-      `DNS records tidak tersedia: ${dnsResult.error}. Tambahkan izin "DNS:Read" pada token.`,
-    );
-  }
   if (analyticsResult.error) {
     warnings.push(`Analytics: ${analyticsResult.error}`);
   }
@@ -330,8 +247,6 @@ async function fetchOverview(): Promise<CloudflareOverview> {
       modifiedOn: zone.modified_on,
     },
     analytics: analyticsResult.data,
-    dns,
-    settings,
     warnings,
   };
 }

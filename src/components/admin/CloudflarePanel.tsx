@@ -37,13 +37,6 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
-function settingValue(value: string | null): string {
-  if (!value) return "-";
-  if (value === "on") return "Aktif";
-  if (value === "off") return "Nonaktif";
-  return value;
-}
-
 export default async function CloudflarePanel() {
   const cf = await getCloudflareOverview();
 
@@ -173,129 +166,45 @@ export default async function CloudflarePanel() {
         </div>
       </div>
 
-      <div className="grid gap-5 border-t border-slate-100 p-5 lg:grid-cols-2">
-        <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Zona
-          </h3>
-          <dl className="mt-3 space-y-2 text-xs">
-            <div className="flex justify-between gap-3">
-              <dt className="text-slate-500">Zone ID</dt>
-              <dd className="truncate font-mono text-slate-700" title={zone.id}>
-                {zone.id}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-slate-500">Nameservers</dt>
-              <dd className="truncate text-right text-slate-700">
-                {zone.nameservers.join(", ") || "-"}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-slate-500">Account</dt>
-              <dd className="truncate text-right text-slate-700">
-                {zone.accountName}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-slate-500">Development mode</dt>
-              <dd className="text-slate-700">
-                {zone.developmentMode ? "Aktif" : "Nonaktif"}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-slate-500">Diperbarui</dt>
-              <dd className="text-slate-700">{formatDate(cf.fetchedAt)}</dd>
-            </div>
-          </dl>
-        </div>
-
-        <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            SSL &amp; Pengaturan
-          </h3>
-          {cf.settings ? (
-            <dl className="mt-3 space-y-2 text-xs">
-              <div className="flex justify-between gap-3">
-                <dt className="text-slate-500">SSL mode</dt>
-                <dd className="text-slate-700">{cf.settings.ssl ?? "-"}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-slate-500">Always HTTPS</dt>
-                <dd className="text-slate-700">
-                  {settingValue(cf.settings.alwaysUseHttps)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-slate-500">HTTP/3</dt>
-                <dd className="text-slate-700">
-                  {settingValue(cf.settings.http3)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-slate-500">Brotli</dt>
-                <dd className="text-slate-700">
-                  {settingValue(cf.settings.brotli)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-slate-500">Security level</dt>
-                <dd className="text-slate-700">
-                  {cf.settings.securityLevel ?? "-"}
-                </dd>
-              </div>
-            </dl>
-          ) : (
-            <p className="mt-3 text-xs text-slate-500">
-              Pengaturan SSL tidak tersedia dengan izin token saat ini.
-            </p>
-          )}
-        </div>
-      </div>
-
-      {cf.dns && cf.dns.length > 0 && (
-        <div className="border-t border-slate-100 p-5">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            DNS Records
-          </h3>
-          <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200">
-            <table className="w-full min-w-[640px] text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Type</th>
-                  <th className="px-3 py-2 font-medium">Name</th>
-                  <th className="px-3 py-2 font-medium">Content</th>
-                  <th className="px-3 py-2 font-medium">Proxy</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {cf.dns.map((record) => (
-                  <tr key={`${record.type}-${record.name}-${record.content}`}>
-                    <td className="px-3 py-2 font-mono text-slate-700">
-                      {record.type}
-                    </td>
-                    <td className="px-3 py-2 text-slate-700">{record.name}</td>
-                    <td className="px-3 py-2 font-mono text-slate-500">
-                      {record.content}
-                    </td>
-                    <td className="px-3 py-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          record.proxied
-                            ? "bg-orange-50 text-orange-700"
-                            : "bg-slate-100 text-slate-500"
-                        }`}
-                      >
-                        {record.proxied ? "Proxied" : "DNS only"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div className="border-t border-slate-100 p-5">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Zona
+        </h3>
+        <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+          <div className="flex justify-between gap-3">
+            <dt className="text-slate-500">Zone ID</dt>
+            <dd className="truncate font-mono text-slate-700" title={zone.id}>
+              {zone.id}
+            </dd>
           </div>
-        </div>
-      )}
+          <div className="flex justify-between gap-3">
+            <dt className="text-slate-500">Nameservers</dt>
+            <dd className="truncate text-right text-slate-700">
+              {zone.nameservers.join(", ") || "-"}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-slate-500">Account</dt>
+            <dd className="truncate text-right text-slate-700">
+              {zone.accountName}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-slate-500">Development mode</dt>
+            <dd className="text-slate-700">
+              {zone.developmentMode ? "Aktif" : "Nonaktif"}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-slate-500">Status</dt>
+            <dd className="text-slate-700">{zone.status}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-slate-500">Diperbarui</dt>
+            <dd className="text-slate-700">{formatDate(cf.fetchedAt)}</dd>
+          </div>
+        </dl>
+      </div>
 
       {cf.warnings.length > 0 && (
         <div className="border-t border-amber-100 bg-amber-50 px-5 py-3">
