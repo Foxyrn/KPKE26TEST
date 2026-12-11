@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { OAuth2Client } from "google-auth-library";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { setVoterSession } from "@/lib/session";
+import { createVoterSessionCookie } from "@/lib/session";
 
 const MAX_ACCOUNTS_PER_DEVICE = 10;
 
@@ -135,13 +135,15 @@ export async function GET(req: Request) {
       return loginError(req, "Gagal memulai sesi. Silakan coba lagi.");
     }
 
-    await setVoterSession({
+    const response = redirectTo(req, "/");
+    const cookie = await createVoterSessionCookie({
       nim: voter.nim,
       name: started.name,
       v: started.session_version,
     });
+    response.cookies.set(cookie.name, cookie.value, cookie.options);
 
-    return redirectTo(req, "/");
+    return response;
   } catch (error) {
     console.error("Google callback error:", error);
     return loginError(req, "Gagal login Google. Silakan coba lagi.");

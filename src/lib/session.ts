@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { createHmac, timingSafeEqual } from "crypto";
 import { cache } from "react";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -9,7 +9,20 @@ export type VoterSession = {
   v: number;
 };
 
+type VoterSessionCookie = {
+  name: string;
+  value: string;
+  options: {
+    httpOnly: boolean;
+    secure: boolean;
+    sameSite: "lax";
+    maxAge: number;
+    path: string;
+  };
+};
+
 const COOKIE_NAME = "voter_session";
+const MAX_AGE = 60 * 60;
 
 function getSecret(): string | null {
   return process.env.VOTER_SESSION_SECRET ?? process.env.ADMIN_PASSWORD ?? null;
@@ -24,6 +37,42 @@ function safeEqual(a: string, b: string): boolean {
   const bBuffer = Buffer.from(b);
   if (aBuffer.length !== bBuffer.length) return false;
   return timingSafeEqual(aBuffer, bBuffer);
+}
+
+async function isSecureRequest(): Promise<boolean> {
+  const proto = (await headers())
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim();
+
+  if (proto) return proto === "https";
+  return process.env.NODE_ENV === "production";
+}
+
+export async function createVoterSessionCookie(
+  session: VoterSession,
+): Promise<VoterSessionCookie> {
+  const secret = getSecret();
+  if (!secret) {
+    throw new Error(
+      "Voter session secret belum dikonfigurasi (VOTER_SESSION_SECRET/ADMIN_PASSWORD).",
+    );
+  }
+
+  const payload = Buffer.from(JSON.stringify(session)).toString("base64url");
+  const signature = sign(payload, secret);
+
+  return {
+    name: COOKIE_NAME,
+    value: `${payload}.${signature}`,
+    options: {
+      httpOnly: true,
+      secure: await isSecureRequest(),
+      sameSite: "lax",
+      maxAge: MAX_AGE,
+      path: "/",
+    },
+  };
 }
 
 async function readVoterSession(): Promise<VoterSession | null> {
@@ -76,30 +125,14 @@ async function readVoterSession(): Promise<VoterSession | null> {
 export const getVoterSession = cache(readVoterSession);
 
 export async function setVoterSession(session: VoterSession): Promise<void> {
-  const secret = getSecret();
-  if (!secret) {
-    throw new Error(
-      "Voter session secret belum dikonfigurasi (VOTER_SESSION_SECRET/ADMIN_PASSWORD).",
-    );
-  }
-
-  const payload = Buffer.from(JSON.stringify(session)).toString("base64url");
-  const signature = sign(payload, secret);
-  const isProduction = process.env.NODE_ENV === "production";
-
-  (await cookies()).set(COOKIE_NAME, `${payload}.${signature}`, {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: "lax",
-    maxAge: 60 * 60,
-    path: "/",
-  });
+  const cookie = await createVoterSessionCookie(session);
+  (await cookies()).set(cookie.name, cookie.value, cookie.options);
 }
 
 export async function clearVoterSession(): Promise<void> {
   (await cookies()).set(COOKIE_NAME, "", {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: await isSecureRequest(),
     sameSite: "lax",
     maxAge: 0,
     path: "/",
