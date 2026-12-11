@@ -977,3 +977,268 @@ export async function importAllStudents() {
     };
   }
 }
+
+export async function prepareImportFromDatabase() {
+  if (!(await getAdminSession())) {
+    return {
+      success: false,
+      message: "Sesi admin tidak valid.",
+      entries: [] as { nim: string }[],
+      existing: 0,
+    };
+  }
+
+  try {
+    const students = await getStudents();
+    if (students.length === 0) {
+      return {
+        success: false,
+        message: "Database mahasiswa masih kosong.",
+        entries: [] as { nim: string }[],
+        existing: 0,
+      };
+    }
+
+    const existing = await findExistingNims(
+      students.map((student) => student.nim),
+    );
+    const entries = students
+      .filter((student) => !existing.has(student.nim))
+      .map((student) => ({ nim: student.nim }));
+
+    return {
+      success: true,
+      message:
+        entries.length > 0
+          ? `${entries.length} NIM siap diimport.`
+          : "Semua NIM di Database sudah menjadi pemilih.",
+      entries,
+      existing: existing.size,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Gagal menyiapkan import dari Database.",
+      entries: [] as { nim: string }[],
+      existing: 0,
+    };
+  }
+}
+
+export async function prepareImportFromFile(formData: FormData) {
+  if (!(await getAdminSession())) {
+    return {
+      success: false,
+      message: "Sesi admin tidak valid.",
+      entries: [] as { nim: string; password?: string }[],
+      missing: [] as string[],
+      existing: 0,
+    };
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return {
+      success: false,
+      message: "Pilih file JSON/CSV terlebih dahulu.",
+      entries: [] as { nim: string; password?: string }[],
+      missing: [] as string[],
+      existing: 0,
+    };
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    return {
+      success: false,
+      message: "File maksimal 2 MB.",
+      entries: [] as { nim: string; password?: string }[],
+      missing: [] as string[],
+      existing: 0,
+    };
+  }
+
+  const isCsv =
+    file.name.toLowerCase().endsWith(".csv") ||
+    file.type.includes("csv");
+
+  let parsedEntries: ImportEntry[];
+
+  if (isCsv) {
+    parsedEntries = parseCsvEntries(await file.text());
+  } else {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      return {
+        success: false,
+        message: "File JSON tidak valid.",
+        entries: [] as { nim: string; password?: string }[],
+        missing: [] as string[],
+        existing: 0,
+      };
+    }
+    parsedEntries = parseEntries(parsed);
+  }
+
+  if (parsedEntries.length === 0) {
+    return {
+      success: false,
+      message: "Tidak ada NIM valid dalam file.",
+      entries: [] as { nim: string; password?: string }[],
+      missing: [] as string[],
+      existing: 0,
+    };
+  }
+
+  try {
+    const existing = await findExistingNims(
+      parsedEntries.map((entry) => entry.nim),
+    );
+    const newEntries = parsedEntries.filter(
+      (entry) => !existing.has(entry.nim),
+    );
+    const nameMap = await getStudentNameMap(
+      newEntries.map((entry) => entry.nim),
+    );
+    const missing = newEntries
+      .filter((entry) => !nameMap.has(entry.nim))
+      .map((entry) => entry.nim);
+    const valid = newEntries.filter((entry) => nameMap.has(entry.nim));
+
+    return {
+      success: true,
+      message:
+        valid.length > 0
+          ? `${valid.length} NIM siap diimport.`
+          : "Tidak ada NIM baru untuk diimport.",
+      entries: valid.map((entry) => ({
+        nim: entry.nim,
+        password: entry.password,
+      })),
+      missing,
+      existing: existing.size,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Gagal menyiapkan import dari file.",
+      entries: [] as { nim: string; password?: string }[],
+      missing: [] as string[],
+      existing: 0,
+    };
+  }
+}
+
+export async function importVoterBatch(
+  entries: { nim: string; password?: string }[],
+) {
+  if (!(await getAdminSession())) {
+    return {
+      success: false,
+      message: "Sesi admin tidak valid.",
+      inserted: 0,
+      skipped: 0,
+      credentials: [] as Credential[],
+      missing: [] as string[],
+    };
+  }
+
+  const batch = entries.slice(0, 25);
+  if (batch.length === 0) {
+    return {
+      success: true,
+      message: "Tidak ada data.",
+      inserted: 0,
+      skipped: 0,
+      credentials: [] as Credential[],
+      missing: [] as string[],
+    };
+  }
+
+  try {
+    const nameMap = await getStudentNameMap(
+      batch.map((entry) => entry.nim),
+    );
+    const valid = batch.filter((entry) => nameMap.has(entry.nim));
+    const missing = batch
+      .filter((entry) => !nameMap.has(entry.nim))
+      .map((entry) => entry.nim);
+
+    if (valid.length === 0) {
+      return {
+        success: true,
+        message: "NIM tidak ada di Database.",
+        inserted: 0,
+        skipped: batch.length,
+        credentials: [] as Credential[],
+        missing,
+      };
+    }
+
+    const credentials: Credential[] = [];
+    const rows = valid.map((entry) => {
+      const fullName = nameMap.get(entry.nim) ?? DEFAULT_NAME;
+      const generatedPassword = entry.password ? null : generatePassword();
+      const password = entry.password || generatedPassword || "";
+
+      if (generatedPassword) {
+        credentials.push({
+          nim: entry.nim,
+          name: fullName,
+          password: generatedPassword,
+        });
+      }
+
+      return {
+        nim: entry.nim,
+        name: formatVoterName(fullName),
+        password,
+      };
+    });
+
+    const admin = getSupabaseAdmin();
+    const { data, error } = await admin.rpc("create_voters_bulk", {
+      p_rows: rows,
+    });
+
+    if (error) {
+      return {
+        success: false,
+        message: error.message,
+        inserted: 0,
+        skipped: 0,
+        credentials,
+        missing,
+      };
+    }
+
+    const inserted = typeof data === "number" ? data : rows.length;
+
+    return {
+      success: true,
+      message: "OK",
+      inserted,
+      skipped: valid.length - inserted + missing.length,
+      credentials,
+      missing,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Gagal import batch pemilih.",
+      inserted: 0,
+      skipped: 0,
+      credentials: [] as Credential[],
+      missing: [] as string[],
+    };
+  }
+}

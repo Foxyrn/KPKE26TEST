@@ -11,12 +11,17 @@ import {
 } from "lucide-react";
 import {
   addVoter,
-  importAllStudents,
-  importVoters,
+  importVoterBatch,
+  prepareImportFromDatabase,
+  prepareImportFromFile,
 } from "@/actions/admin-voters";
 
 type Message = { type: "success" | "error"; text: string } | null;
 type Credential = { nim: string; name?: string; password: string };
+type ImportEntry = { nim: string; password?: string };
+type Progress = { current: number; total: number } | null;
+
+const BATCH_SIZE = 10;
 
 const inputClass =
   "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100";
@@ -25,20 +30,19 @@ export default function VoterImportForms() {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const nimRef = useRef<HTMLInputElement>(null);
-  const [importing, setImporting] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [importMessage, setImportMessage] = useState<Message>(null);
   const [addMessage, setAddMessage] = useState<Message>(null);
-  const [importingAll, setImportingAll] = useState(false);
-  const [allMessage, setAllMessage] = useState<Message>(null);
-  const [allCredentials, setAllCredentials] = useState<Credential[]>([]);
+  const [processing, setProcessing] = useState(false);
+  const [progress, setProgress] = useState<Progress>(null);
+  const [importMessage, setImportMessage] = useState<Message>(null);
+  const [credentials, setCredentials] = useState<Credential[]>([]);
 
-  const downloadCredentials = (credentials: Credential[]) => {
+  const downloadCredentials = (list: Credential[]) => {
     const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
     const header = ["NIM", "Nama", "Password"];
     const lines = [
       header.join(","),
-      ...credentials.map((credential) =>
+      ...list.map((credential) =>
         [credential.nim, credential.name ?? "", credential.password]
           .map(escape)
           .join(","),
@@ -58,50 +62,106 @@ export default function VoterImportForms() {
     URL.revokeObjectURL(url);
   };
 
+  const runImport = async (
+    entries: ImportEntry[],
+    existing: number,
+    missing: string[],
+  ) => {
+    setProgress({ current: 0, total: entries.length });
+    setImportMessage(null);
+    setCredentials([]);
+
+    const collected: Credential[] = [];
+    let processed = 0;
+
+    for (let index = 0; index < entries.length; index += BATCH_SIZE) {
+      const chunk = entries.slice(index, index + BATCH_SIZE);
+      const result = await importVoterBatch(chunk);
+
+      if (!result.success) {
+        const end = Math.min(processed + chunk.length, entries.length);
+        setImportMessage({
+          type: "error",
+          text: `Gagal di data ${processed + 1}-${end}: ${result.message}`,
+        });
+        setProcessing(false);
+        setCredentials(collected);
+        if (collected.length > 0) downloadCredentials(collected);
+        return;
+      }
+
+      collected.push(...result.credentials);
+      processed += chunk.length;
+      setProgress({ current: processed, total: entries.length });
+    }
+
+    setCredentials(collected);
+    setProcessing(false);
+
+    const parts = [`${entries.length} NIM diproses.`];
+    if (existing > 0) {
+      parts.push(`${existing} NIM sudah ada dilewati.`);
+    }
+    if (missing.length > 0) {
+      parts.push(`${missing.length} NIM tidak ada di Database.`);
+    }
+
+    setImportMessage({ type: "success", text: parts.join(" ") });
+    if (collected.length > 0) downloadCredentials(collected);
+    if (fileRef.current) fileRef.current.value = "";
+    router.refresh();
+  };
+
+  const handleImport = async (formData: FormData) => {
+    setProcessing(true);
+    setProgress(null);
+    setImportMessage(null);
+    setCredentials([]);
+
+    const prepared = await prepareImportFromFile(formData);
+    if (!prepared.success) {
+      setImportMessage({ type: "error", text: prepared.message });
+      setProcessing(false);
+      return;
+    }
+    if (prepared.entries.length === 0) {
+      setImportMessage({ type: "success", text: prepared.message });
+      setProcessing(false);
+      return;
+    }
+
+    await runImport(
+      prepared.entries,
+      prepared.existing,
+      prepared.missing,
+    );
+  };
+
   const handleImportAll = async () => {
     if (
-      !window.confirm(
-        "Import semua mahasiswa dari Database sebagai pemilih?",
-      )
+      !window.confirm("Import semua mahasiswa dari Database sebagai pemilih?")
     ) {
       return;
     }
 
-    setImportingAll(true);
-    setAllMessage(null);
-    setAllCredentials([]);
-
-    const result = await importAllStudents();
-    setImportingAll(false);
-    setAllMessage({
-      type: result.success ? "success" : "error",
-      text: result.message,
-    });
-
-    if (result.success) {
-      const credentials =
-        "credentials" in result ? result.credentials : [];
-      setAllCredentials(credentials);
-      if (credentials.length > 0) {
-        downloadCredentials(credentials);
-      }
-      router.refresh();
-    }
-  };
-
-  const handleImport = async (formData: FormData) => {
-    setImporting(true);
+    setProcessing(true);
+    setProgress(null);
     setImportMessage(null);
-    const result = await importVoters(formData);
-    setImporting(false);
-    setImportMessage({
-      type: result.success ? "success" : "error",
-      text: result.message,
-    });
-    if (result.success) {
-      if (fileRef.current) fileRef.current.value = "";
-      router.refresh();
+    setCredentials([]);
+
+    const prepared = await prepareImportFromDatabase();
+    if (!prepared.success) {
+      setImportMessage({ type: "error", text: prepared.message });
+      setProcessing(false);
+      return;
     }
+    if (prepared.entries.length === 0) {
+      setImportMessage({ type: "success", text: prepared.message });
+      setProcessing(false);
+      return;
+    }
+
+    await runImport(prepared.entries, prepared.existing, []);
   };
 
   const handleAdd = async (formData: FormData) => {
@@ -144,27 +204,21 @@ export default function VoterImportForms() {
             name="file"
             accept=".json,.csv,application/json,text/csv"
             required
+            disabled={processing}
             className="mt-3 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-slate-700"
           />
           <button
             type="submit"
-            disabled={importing}
+            disabled={processing}
             className="mt-3 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {importing && <Loader2 className="h-4 w-4 animate-spin" />}
-            {importing ? "Mengimport..." : "Import"}
+            {processing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Upload className="h-4 w-4" />
+            )}
+            {processing ? "Memproses..." : "Import"}
           </button>
-          {importMessage && (
-            <p
-              className={`mt-2 text-xs ${
-                importMessage.type === "success"
-                  ? "text-emerald-600"
-                  : "text-red-600"
-              }`}
-            >
-              {importMessage.text}
-            </p>
-          )}
         </form>
 
         <form
@@ -212,6 +266,67 @@ export default function VoterImportForms() {
         </form>
       </div>
 
+      {(processing || progress || importMessage || credentials.length > 0) && (
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          {progress ? (
+            <div>
+              <div className="flex items-center justify-between text-xs text-slate-600">
+                <span>
+                  {processing ? "Memproses import..." : "Import selesai"}
+                </span>
+                <span>
+                  {progress.current}/{progress.total} data
+                </span>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-blue-500 transition-all"
+                  style={{
+                    width: `${
+                      progress.total > 0
+                        ? Math.round(
+                            (progress.current / progress.total) * 100,
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+          ) : (
+            processing && (
+              <p className="flex items-center gap-2 text-xs text-slate-600">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Menyiapkan data...
+              </p>
+            )
+          )}
+
+          {importMessage && (
+            <p
+              className={`mt-2 text-xs ${
+                importMessage.type === "success"
+                  ? "text-emerald-600"
+                  : "text-red-600"
+              }`}
+            >
+              {importMessage.text}
+            </p>
+          )}
+
+          {credentials.length > 0 && (
+            <button
+              type="button"
+              onClick={() => downloadCredentials(credentials)}
+              className="mt-3 inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              <Download className="h-4 w-4" />
+              Unduh Kredensial ({credentials.length})
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-2">
           <Database className="h-4 w-4 text-slate-500" />
@@ -227,38 +342,17 @@ export default function VoterImportForms() {
           <button
             type="button"
             onClick={handleImportAll}
-            disabled={importingAll}
+            disabled={processing}
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {importingAll ? (
+            {processing ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Database className="h-4 w-4" />
             )}
-            {importingAll ? "Mengimport..." : "Import Semua"}
+            {processing ? "Memproses..." : "Import Semua"}
           </button>
-          {allCredentials.length > 0 && (
-            <button
-              type="button"
-              onClick={() => downloadCredentials(allCredentials)}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-            >
-              <Download className="h-4 w-4" />
-              Unduh Kredensial ({allCredentials.length})
-            </button>
-          )}
         </div>
-        {allMessage && (
-          <p
-            className={`mt-2 text-xs ${
-              allMessage.type === "success"
-                ? "text-emerald-600"
-                : "text-red-600"
-            }`}
-          >
-            {allMessage.text}
-          </p>
-        )}
       </div>
     </>
   );
