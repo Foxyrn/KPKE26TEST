@@ -283,6 +283,43 @@ async function buildRows(entries: ImportEntry[]): Promise<{
   return { rows, credentials, missing };
 }
 
+async function buildBulkRows(entries: ImportEntry[]): Promise<{
+  rows: { nim: string; name: string; password: string }[];
+  credentials: Credential[];
+  missing: string[];
+}> {
+  const nameMap = await getStudentNameMap(entries.map((entry) => entry.nim));
+  const missing = entries
+    .filter((entry) => !nameMap.has(entry.nim))
+    .map((entry) => entry.nim);
+  const validEntries = entries.filter((entry) => nameMap.has(entry.nim));
+
+  const rows: { nim: string; name: string; password: string }[] = [];
+  const credentials: Credential[] = [];
+
+  for (const entry of validEntries) {
+    const fullName = nameMap.get(entry.nim) ?? DEFAULT_NAME;
+    const generatedPassword = entry.password ? null : generatePassword();
+    const password = entry.password || generatedPassword || "";
+
+    if (generatedPassword) {
+      credentials.push({
+        nim: entry.nim,
+        name: fullName,
+        password: generatedPassword,
+      });
+    }
+
+    rows.push({
+      nim: entry.nim,
+      name: formatVoterName(fullName),
+      password,
+    });
+  }
+
+  return { rows, credentials, missing };
+}
+
 async function findExistingNims(nims: string[]): Promise<Set<string>> {
   const admin = getSupabaseAdmin();
   const existing = new Set<string>();
@@ -811,7 +848,7 @@ export async function importVoters(formData: FormData) {
       };
     }
 
-    const { rows, credentials, missing } = await buildRows(newEntries);
+    const { rows, credentials, missing } = await buildBulkRows(newEntries);
 
     if (rows.length === 0) {
       return {
@@ -826,12 +863,24 @@ export async function importVoters(formData: FormData) {
       };
     }
 
-    await insertRows(rows);
+    const admin = getSupabaseAdmin();
+    const { data: inserted, error } = await admin.rpc(
+      "create_voters_bulk",
+      { p_rows: rows },
+    );
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const insertedCount =
+      typeof inserted === "number" ? inserted : rows.length;
+
     revalidatePath("/admin/voters");
     revalidatePath("/admin/dashboard");
 
     const parts = [
-      `${rows.length} NIM baru diproses.`,
+      `${insertedCount} NIM baru diproses.`,
       `${existing.size} NIM sudah ada dilewati.`,
     ];
     if (missing.length > 0) {
@@ -890,30 +939,40 @@ export async function importAllStudents() {
       };
     }
 
-    const { rows, credentials, missing } = await buildRows(entries);
-    if (rows.length === 0) {
+    const studentMap = new Map(
+      students.map((student) => [student.nim, student]),
+    );
+    const credentials: Credential[] = [];
+    const rows = entries.map((entry) => {
+      const fullName = studentMap.get(entry.nim)?.name ?? DEFAULT_NAME;
+      const password = generatePassword();
+      credentials.push({ nim: entry.nim, name: fullName, password });
       return {
-        success: false,
-        message: "Tidak ada NIM valid untuk diimport.",
-        credentials: [],
+        nim: entry.nim,
+        name: formatVoterName(fullName),
+        password,
       };
+    });
+
+    const admin = getSupabaseAdmin();
+    const { data: inserted, error } = await admin.rpc(
+      "create_voters_bulk",
+      { p_rows: rows },
+    );
+
+    if (error) {
+      throw new Error(error.message);
     }
 
-    await insertRows(rows);
+    const insertedCount =
+      typeof inserted === "number" ? inserted : rows.length;
+
     revalidatePath("/admin/voters");
     revalidatePath("/admin/dashboard");
 
-    const parts = [
-      `${rows.length} pemilih baru ditambahkan dari Database.`,
-      `${existing.size} NIM sudah ada dilewati.`,
-    ];
-    if (missing.length > 0) {
-      parts.push(`${missing.length} NIM tidak ditemukan di Database.`);
-    }
-
     return {
       success: true,
-      message: parts.join(" "),
+      message: `${insertedCount} pemilih baru ditambahkan dari Database. ${existing.size} NIM sudah ada dilewati.`,
       credentials,
     };
   } catch (error) {
