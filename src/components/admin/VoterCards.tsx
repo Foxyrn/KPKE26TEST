@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Copy, Search, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, Copy, Loader2, Pencil, Search, X } from "lucide-react";
 import type { AdminVoter, VoterToken } from "@/lib/admin-data";
+import { updateVoterName } from "@/actions/admin-voters";
 import ResetPasswordButton from "./ResetPasswordButton";
 import ToggleActiveButton from "./ToggleActiveButton";
 import DeleteVoterButton from "./DeleteVoterButton";
+import EmergencyTokenButton from "./EmergencyTokenButton";
 
 function formatDate(value: string | null): string {
   if (!value) return "-";
@@ -96,6 +99,40 @@ export default function VoterCards({
   tokens: Record<string, VoterToken>;
 }) {
   const [query, setQuery] = useState("");
+  const router = useRouter();
+  const [editingNim, setEditingNim] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState("");
+
+  const startEditName = (voter: AdminVoter) => {
+    setEditingNim(voter.nim);
+    setNameDraft(voter.name);
+    setNameError("");
+  };
+
+  const cancelEditName = () => {
+    setEditingNim(null);
+    setNameDraft("");
+    setNameError("");
+  };
+
+  const saveName = async (nim: string) => {
+    setSavingName(true);
+    setNameError("");
+
+    const result = await updateVoterName(nim, nameDraft);
+    setSavingName(false);
+
+    if (!result.success) {
+      setNameError(result.message);
+      return;
+    }
+
+    setEditingNim(null);
+    setNameDraft("");
+    router.refresh();
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -148,6 +185,19 @@ export default function VoterCards({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filtered.map((voter) => {
             const token = tokens[voter.nim];
+            const tokenStatus = token
+              ? token.isUsed
+                ? { label: "Terpakai", className: "bg-slate-100 text-slate-500" }
+                : token.isExpired
+                  ? {
+                      label: "Kedaluwarsa",
+                      className: "bg-amber-50 text-amber-700",
+                    }
+                  : {
+                      label: "Aktif",
+                      className: "bg-emerald-50 text-emerald-700",
+                    }
+              : null;
             const initial = voter.name.trim().charAt(0).toUpperCase() || "?";
 
             return (
@@ -160,12 +210,70 @@ export default function VoterCards({
                     {initial}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3
-                      className="truncate text-sm font-semibold text-slate-900"
-                      title={voter.name}
-                    >
-                      {voter.name}
-                    </h3>
+                    {editingNim === voter.nim ? (
+                      <div>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            value={nameDraft}
+                            onChange={(event) =>
+                              setNameDraft(event.target.value)
+                            }
+                            maxLength={80}
+                            autoFocus
+                            className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-900 outline-none focus:border-blue-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => saveName(voter.nim)}
+                            disabled={savingName}
+                            title="Simpan nama"
+                            className="shrink-0 rounded p-1 text-emerald-600 transition hover:bg-emerald-50 disabled:opacity-60"
+                          >
+                            {savingName ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Check className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelEditName}
+                            disabled={savingName}
+                            title="Batal"
+                            className="shrink-0 rounded p-1 text-slate-400 transition hover:bg-slate-100"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <p className="mt-1 text-[10px] text-slate-400">
+                          Maks 2 kata; kata berikutnya jadi inisial (mis.
+                          Ardhan Satria W.).
+                        </p>
+                        {nameError && (
+                          <p className="mt-1 text-[10px] text-red-600">
+                            {nameError}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        <h3
+                          className="truncate text-sm font-semibold text-slate-900"
+                          title={voter.name}
+                        >
+                          {voter.name}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => startEditName(voter)}
+                          title="Ubah nama"
+                          className="shrink-0 rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                      </div>
+                    )}
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
@@ -198,33 +306,27 @@ export default function VoterCards({
                     mono
                     copyLabel="password"
                   />
-                  <Detail
-                    label="Fixed Token"
-                    value={voter.fixedToken}
-                    mono
-                    copyLabel="fixed token"
-                  />
 
                   <div className="flex items-center gap-2">
                     <span className="w-[76px] shrink-0 text-[11px] text-slate-500">
                       Token Voting
                     </span>
-                    {token ? (
+                    {token && tokenStatus ? (
                       <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
                         <code
                           className="truncate font-mono text-xs font-bold text-slate-800"
-                          title={token.token}
+                          title={
+                            token.expiresAt
+                              ? `${token.token} · berlaku sampai ${formatDate(token.expiresAt)}`
+                              : token.token
+                          }
                         >
                           {token.token}
                         </code>
                         <span
-                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium ${
-                            token.isUsed
-                              ? "bg-slate-100 text-slate-500"
-                              : "bg-emerald-50 text-emerald-700"
-                          }`}
+                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium ${tokenStatus.className}`}
                         >
-                          {token.isUsed ? "Terpakai" : "Aktif"}
+                          {tokenStatus.label}
                         </span>
                         <CopyButton value={token.token} label="token voting" />
                       </div>
@@ -266,6 +368,10 @@ export default function VoterCards({
                 <div className="mt-auto border-t border-slate-100 pt-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <ResetPasswordButton nim={voter.nim} />
+                    <EmergencyTokenButton
+                      nim={voter.nim}
+                      hasVoted={voter.hasVoted}
+                    />
                     <ToggleActiveButton
                       nim={voter.nim}
                       active={voter.isActive}

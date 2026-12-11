@@ -9,3 +9,16 @@ export function formatSchedule(value: string): string {
     timeStyle: "short",
   }).format(date);
 }
+
+export function formatVoterName(value: string): string {
+  const words = value.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  if (words.length <= 2) return words.join(" ");
+
+  const [first, second, ...rest] = words;
+  const initials = rest
+    .map((word) => `${word.charAt(0).toUpperCase()}.`)
+    .join(" ");
+
+  return `${first} ${second} ${initials}`;
+}

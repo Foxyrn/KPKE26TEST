@@ -29,7 +29,6 @@ export default function VoterBackup({ voters }: { voters: AdminVoter[] }) {
         is_active: voter.isActive,
         device_id: voter.deviceId,
         telegram_chat_id: voter.telegramChatId,
-        fixed_token: voter.fixedToken,
         created_at: voter.createdAt,
       })),
     };
@@ -114,7 +113,7 @@ export default function VoterBackup({ voters }: { voters: AdminVoter[] }) {
       </div>
       <p className="mt-1 text-xs leading-relaxed text-slate-500">
         Backup seluruh kolom tabel: NIM, nama, password, hash, status vote,
-        status aktif, device, Telegram, fixed token, dan tanggal dibuat.{" "}
+        status aktif, device, Telegram, dan tanggal dibuat.{" "}
         <strong>Token Voting tidak disertakan.</strong>
       </p>
 

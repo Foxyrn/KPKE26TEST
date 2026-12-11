@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { formatVoterName } from "@/lib/format";
 import { getVotingState, type VotingState } from "@/lib/voting";
 
 type VoterLite = { nim: string; has_voted: boolean };
@@ -12,7 +13,6 @@ type VoterDbRow = {
   is_active: boolean;
   device_id: string | null;
   telegram_chat_id: number | string | null;
-  fixed_token: string | null;
   created_at: string | null;
 };
 
@@ -50,13 +50,14 @@ export type AdminVoter = {
   isActive: boolean;
   deviceId: string | null;
   telegramChatId: number | string | null;
-  fixedToken: string | null;
   createdAt: string | null;
 };
 
 export type VoterToken = {
   token: string;
   isUsed: boolean;
+  expiresAt: string | null;
+  isExpired: boolean;
 };
 
 export type AdminOverview = {
@@ -172,20 +173,19 @@ export async function getVotersList(): Promise<AdminVoter[]> {
     const { data } = await admin
       .from("voters")
       .select(
-        "nim, name, password_hash, password_plain, has_voted, is_active, device_id, telegram_chat_id, fixed_token, created_at",
+        "nim, name, password_hash, password_plain, has_voted, is_active, device_id, telegram_chat_id, created_at",
       )
       .order("nim", { ascending: true });
 
     return ((data ?? []) as VoterDbRow[]).map((voter) => ({
       nim: voter.nim,
-      name: voter.name,
+      name: formatVoterName(voter.name),
       passwordHash: voter.password_hash,
       passwordPlain: voter.password_plain,
       hasVoted: Boolean(voter.has_voted),
       isActive: voter.is_active !== false,
       deviceId: voter.device_id,
       telegramChatId: voter.telegram_chat_id,
-      fixedToken: voter.fixed_token,
       createdAt: voter.created_at,
     }));
   } catch {
@@ -200,7 +200,7 @@ export async function getVoterTokens(): Promise<Map<string, VoterToken>> {
     const admin = getSupabaseAdmin();
     const { data } = await admin
       .from("voting_tokens")
-      .select("token, generated_for, is_used, created_at")
+      .select("token, generated_for, is_used, expires_at, created_at")
       .not("generated_for", "is", null)
       .order("created_at", { ascending: false });
 
@@ -208,11 +208,21 @@ export async function getVoterTokens(): Promise<Map<string, VoterToken>> {
       token: string;
       generated_for: string | null;
       is_used: boolean;
+      expires_at: string | null;
     }[]) {
-      if (row.generated_for && !tokens.has(row.generated_for)) {
+      if (!row.generated_for) continue;
+
+      const expiresAt = row.expires_at ?? null;
+      const isExpired =
+        expiresAt !== null && new Date(expiresAt).getTime() <= Date.now();
+      const existing = tokens.get(row.generated_for);
+
+      if (!existing || (existing.isUsed && !row.is_used)) {
         tokens.set(row.generated_for, {
           token: row.token,
           isUsed: Boolean(row.is_used),
+          expiresAt,
+          isExpired,
         });
       }
     }

@@ -55,8 +55,8 @@ export default async function AdminVotersPage() {
           karakter dibuat saat import/tambah/reset. Device ID/fingerprint
           muncul otomatis setelah pemilih login dari perangkatnya (import tidak
           bisa mengetahui perangkat). Nonaktifkan memblokir login manual dan
-          Google berikutnya. Fixed Token tetap token cadangan tanpa
-          kedaluwarsa.
+          Google berikutnya. Token Darurat dibuat admin, sekali pakai, dan
+          berlaku 15 menit.
         </p>
       </div>
     </AdminShell>

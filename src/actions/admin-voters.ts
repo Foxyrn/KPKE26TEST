@@ -4,13 +4,15 @@ import { randomInt } from "crypto";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/admin-session";
+import { formatVoterName } from "@/lib/format";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 const NIM_PATTERN = /^\d{6,20}$/;
 const DEFAULT_NAME = "Mahasiswa";
 const PASSWORD_COST = 10;
 const PASSWORD_LENGTH = 8;
-const FIXED_TOKEN_LENGTH = 12;
+const EMERGENCY_TOKEN_LENGTH = 8;
+const EMERGENCY_TOKEN_TTL_MINUTES = 15;
 const MAX_BACKUP_LENGTH = 10 * 1024 * 1024;
 
 const PASSWORD_CHARS =
@@ -31,7 +33,6 @@ type VoterRow = {
   password_hash: string;
   password_plain: string;
   has_voted: boolean;
-  fixed_token: string;
 };
 
 type Credential = {
@@ -48,7 +49,6 @@ type BackupVoter = {
   is_active: boolean;
   device_id: string | null;
   telegram_chat_id: number | string | null;
-  fixed_token: string;
   created_at?: string;
 };
 
@@ -76,7 +76,7 @@ function generatePassword(length = PASSWORD_LENGTH): string {
   return chars.join("");
 }
 
-function generateFixedToken(length = FIXED_TOKEN_LENGTH): string {
+function generateToken(length = EMERGENCY_TOKEN_LENGTH): string {
   let token = "";
   for (let index = 0; index < length; index += 1) {
     token += TOKEN_CHARS[randomInt(TOKEN_CHARS.length)];
@@ -172,11 +172,10 @@ async function buildRows(
 
         return {
           nim: entry.nim,
-          name: entry.name || DEFAULT_NAME,
+          name: formatVoterName(entry.name || DEFAULT_NAME),
           password_hash: await bcrypt.hash(password, PASSWORD_COST),
           password_plain: password,
           has_voted: false,
-          fixed_token: generateFixedToken(),
         };
       }),
     );
@@ -253,6 +252,52 @@ export async function addVoter(formData: FormData) {
       success: false,
       message:
         error instanceof Error ? error.message : "Gagal menambah pemilih.",
+    };
+  }
+}
+
+export async function updateVoterName(nim: string, name: string) {
+  if (!(await getAdminSession())) {
+    return { success: false, message: "Sesi admin tidak valid." };
+  }
+
+  const normalizedNim = normalizeNim(nim);
+  if (!normalizedNim) {
+    return { success: false, message: "NIM tidak valid." };
+  }
+
+  const formattedName = formatVoterName(String(name ?? ""));
+  if (!formattedName) {
+    return { success: false, message: "Nama tidak boleh kosong." };
+  }
+  if (formattedName.length > 80) {
+    return { success: false, message: "Nama maksimal 80 karakter." };
+  }
+
+  try {
+    const admin = getSupabaseAdmin();
+    const { error } = await admin
+      .from("voters")
+      .update({ name: formattedName })
+      .eq("nim", normalizedNim);
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+
+    revalidatePath("/admin/voters");
+    revalidatePath("/admin/dashboard");
+
+    return {
+      success: true,
+      message: `Nama ${normalizedNim} diperbarui menjadi ${formattedName}.`,
+      name: formattedName,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Gagal mengubah nama.",
     };
   }
 }
@@ -340,6 +385,90 @@ export async function setVoterActive(nim: string, active: boolean) {
       success: false,
       message:
         error instanceof Error ? error.message : "Gagal mengubah status.",
+    };
+  }
+}
+
+export async function generateEmergencyToken(nim: string) {
+  if (!(await getAdminSession())) {
+    return { success: false, message: "Sesi admin tidak valid." };
+  }
+
+  const normalizedNim = normalizeNim(nim);
+  if (!normalizedNim) {
+    return { success: false, message: "NIM tidak valid." };
+  }
+
+  try {
+    const admin = getSupabaseAdmin();
+    const { data: voter, error: voterError } = await admin
+      .from("voters")
+      .select("nim, has_voted")
+      .eq("nim", normalizedNim)
+      .maybeSingle();
+
+    if (voterError) {
+      return { success: false, message: voterError.message };
+    }
+    if (!voter) {
+      return { success: false, message: "Pemilih tidak ditemukan." };
+    }
+    if (voter.has_voted) {
+      return {
+        success: false,
+        message: "Pemilih sudah menggunakan hak suara.",
+      };
+    }
+
+    const { error: clearError } = await admin
+      .from("voting_tokens")
+      .delete()
+      .eq("generated_for", normalizedNim)
+      .eq("is_used", false);
+
+    if (clearError) {
+      return { success: false, message: clearError.message };
+    }
+
+    const expiresAt = new Date(
+      Date.now() + EMERGENCY_TOKEN_TTL_MINUTES * 60_000,
+    ).toISOString();
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const token = generateToken();
+      const { error } = await admin.from("voting_tokens").insert({
+        token,
+        generated_for: normalizedNim,
+        is_used: false,
+        expires_at: expiresAt,
+      });
+
+      if (!error) {
+        revalidatePath("/admin/voters");
+        return {
+          success: true,
+          message: `Token darurat untuk ${normalizedNim} dibuat.`,
+          token,
+          expiresAt,
+        };
+      }
+
+      if (error.code !== "23505") {
+        return { success: false, message: error.message };
+      }
+    }
+
+    return {
+      success: false,
+      message: "Gagal membuat token unik. Silakan coba lagi.",
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Gagal membuat token darurat.",
     };
   }
 }
@@ -481,7 +610,7 @@ export async function loadVotersBackup(payload: string) {
 
     rows.push({
       nim,
-      name: toTrimmedString(row.name) ?? DEFAULT_NAME,
+      name: formatVoterName(toTrimmedString(row.name) ?? DEFAULT_NAME),
       password_plain: plain,
       password_hash: passwordHash,
       has_voted: toBoolean(row.has_voted),
@@ -489,48 +618,21 @@ export async function loadVotersBackup(payload: string) {
         row.is_active === undefined ? true : toBoolean(row.is_active),
       device_id: toTrimmedString(row.device_id),
       telegram_chat_id: toTelegramChatId(row.telegram_chat_id),
-      fixed_token: toTrimmedString(row.fixed_token) ?? generateFixedToken(),
       created_at: toCreatedAt(row.created_at),
     });
   }
 
   let loaded = 0;
-  let tokenChanges = 0;
 
   for (const row of rows) {
-    let fixedToken = row.fixed_token;
-    let saved = false;
+    const { error } = await admin
+      .from("voters")
+      .upsert(row, { onConflict: "nim" });
 
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const { error } = await admin
-        .from("voters")
-        .upsert({ ...row, fixed_token: fixedToken }, { onConflict: "nim" });
-
-      if (!error) {
-        saved = true;
-        break;
-      }
-
-      if (
-        error.code === "23505" &&
-        error.message.includes("fixed_token")
-      ) {
-        fixedToken = generateFixedToken();
-        tokenChanges += 1;
-        continue;
-      }
-
+    if (error) {
       return {
         success: false,
         message: `Gagal memuat NIM ${row.nim}: ${error.message}`,
-        credentials,
-      };
-    }
-
-    if (!saved) {
-      return {
-        success: false,
-        message: `Gagal memuat NIM ${row.nim}: fixed token bentrok.`,
         credentials,
       };
     }
@@ -544,9 +646,6 @@ export async function loadVotersBackup(payload: string) {
   const parts = [`${loaded} data pemilih dimuat/diperbarui.`];
   if (credentials.length > 0) {
     parts.push(`${credentials.length} password baru digenerate.`);
-  }
-  if (tokenChanges > 0) {
-    parts.push(`${tokenChanges} fixed token diganti karena bentrok.`);
   }
 
   return { success: true, message: parts.join(" "), credentials };
