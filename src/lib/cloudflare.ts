@@ -34,6 +34,26 @@ type CfAnalyticsGroup = {
   uniq: { uniques: number };
 };
 
+type CfTrafficGroup = {
+  count: number;
+  dimensions: {
+    datetimeMinute: string;
+    securityAction: string;
+    cacheStatus: string;
+  };
+};
+
+type CfRecentGroup = {
+  count: number;
+  dimensions: {
+    datetime: string;
+    clientRequestPath: string;
+    clientRequestHTTPMethodName: string;
+    edgeResponseStatus: number;
+    clientRequestHTTPHost: string;
+  };
+};
+
 export type CloudflareAnalytics = {
   date: string;
   requests: number;
@@ -42,6 +62,34 @@ export type CloudflareAnalytics = {
   cachedRequests: number;
   pageViews: number;
   uniques: number;
+};
+
+export type CloudflareTrafficPoint = {
+  minute: string;
+  total: number;
+  mitigated: number;
+  servedByCloudflare: number;
+  servedByOrigin: number;
+};
+
+export type CloudflareRecentRequest = {
+  datetime: string;
+  method: string;
+  host: string;
+  path: string;
+  status: number;
+  count: number;
+};
+
+export type CloudflareTraffic = {
+  since: string;
+  until: string;
+  total: number;
+  mitigated: number;
+  servedByCloudflare: number;
+  servedByOrigin: number;
+  points: CloudflareTrafficPoint[];
+  recent: CloudflareRecentRequest[];
 };
 
 export type CloudflareOverview = {
@@ -64,6 +112,7 @@ export type CloudflareOverview = {
     modifiedOn: string;
   } | null;
   analytics: CloudflareAnalytics | null;
+  traffic: CloudflareTraffic | null;
   warnings: string[];
 };
 
@@ -192,8 +241,201 @@ async function getAnalytics(
   }
 }
 
-async function fetchOverview(): Promise<CloudflareOverview> {
-  const fetchedAt = new Date().toISOString();
+async function cfGraphQL<T>(
+  token: string,
+  query: string,
+  variables: Record<string, unknown>,
+): Promise<{ data: T | null; error: string | null }> {
+  try {
+    const response = await fetch(`${API_BASE}/graphql`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query, variables }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+
+    const body = (await response.json().catch(() => null)) as {
+      data?: T;
+      errors?: { message: string }[];
+    } | null;
+
+    if (!response.ok || body?.errors?.length) {
+      return {
+        data: null,
+        error: body?.errors?.[0]?.message ?? `HTTP ${response.status}`,
+      };
+    }
+
+    return { data: (body?.data ?? null) as T | null, error: null };
+  } catch (error) {
+    return {
+      data: null,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal mengambil data HTTP requests.",
+    };
+  }
+}
+
+async function getTraffic(
+  token: string,
+  zoneId: string,
+): Promise<{ data: CloudflareTraffic | null; error: string | null }> {
+  const now = new Date();
+  const sinceDate = new Date(now.getTime() - 60 * 60 * 1000);
+  const since = sinceDate.toISOString().replace(/\.\d{3}Z$/, "Z");
+  const until = now.toISOString().replace(/\.\d{3}Z$/, "Z");
+
+  const outcomesQuery = `query($zone: String!, $since: Time!, $until: Time!) {
+    viewer {
+      zones(filter: { zoneTag: $zone }) {
+        httpRequestsAdaptiveGroups(
+          limit: 2000
+          filter: { datetime_geq: $since, datetime_leq: $until }
+          orderBy: [datetimeMinute_ASC]
+        ) {
+          count
+          dimensions { datetimeMinute securityAction cacheStatus }
+        }
+      }
+    }
+  }`;
+
+  const recentQuery = `query($zone: String!, $since: Time!, $until: Time!) {
+    viewer {
+      zones(filter: { zoneTag: $zone }) {
+        httpRequestsAdaptiveGroups(
+          limit: 20
+          filter: { datetime_geq: $since, datetime_leq: $until }
+          orderBy: [datetime_DESC]
+        ) {
+          count
+          dimensions {
+            datetime
+            clientRequestPath
+            clientRequestHTTPMethodName
+            edgeResponseStatus
+            clientRequestHTTPHost
+          }
+        }
+      }
+    }
+  }`;
+
+  const [outcomesResult, recentResult] = await Promise.all([
+    cfGraphQL<{
+      viewer?: {
+        zones?: { httpRequestsAdaptiveGroups?: CfTrafficGroup[] }[];
+      };
+    }>(token, outcomesQuery, { zone: zoneId, since, until }),
+    cfGraphQL<{
+      viewer?: {
+        zones?: { httpRequestsAdaptiveGroups?: CfRecentGroup[] }[];
+      };
+    }>(token, recentQuery, { zone: zoneId, since, until }),
+  ]);
+
+  if (!outcomesResult.data) {
+    return { data: null, error: outcomesResult.error };
+  }
+
+  const groups =
+    outcomesResult.data.viewer?.zones?.[0]?.httpRequestsAdaptiveGroups ?? [];
+  const minuteMap = new Map<string, CloudflareTrafficPoint>();
+  const cloudflareCache = new Set([
+    "hit",
+    "revalidated",
+    "stale",
+    "expired",
+    "updating",
+  ]);
+
+  let total = 0;
+  let mitigated = 0;
+  let servedByCloudflare = 0;
+  let servedByOrigin = 0;
+
+  for (const group of groups) {
+    const count = group.count ?? 0;
+    const minute = group.dimensions.datetimeMinute;
+    if (!minute) continue;
+
+    const point = minuteMap.get(minute) ?? {
+      minute,
+      total: 0,
+      mitigated: 0,
+      servedByCloudflare: 0,
+      servedByOrigin: 0,
+    };
+    const action = group.dimensions.securityAction ?? "";
+    const cache = group.dimensions.cacheStatus ?? "";
+
+    point.total += count;
+    total += count;
+
+    if (action && !["unknown", "allow", ""].includes(action)) {
+      point.mitigated += count;
+      mitigated += count;
+    } else if (cloudflareCache.has(cache)) {
+      point.servedByCloudflare += count;
+      servedByCloudflare += count;
+    } else {
+      point.servedByOrigin += count;
+      servedByOrigin += count;
+    }
+
+    minuteMap.set(minute, point);
+  }
+
+  const start = new Date(sinceDate);
+  start.setUTCSeconds(0, 0);
+  const points: CloudflareTrafficPoint[] = [];
+  for (let index = 0; index < 60; index += 1) {
+    const date = new Date(start.getTime() + index * 60000);
+    const key = `${date.toISOString().slice(0, 16)}:00Z`;
+    points.push(
+      minuteMap.get(key) ?? {
+        minute: key,
+        total: 0,
+        mitigated: 0,
+        servedByCloudflare: 0,
+        servedByOrigin: 0,
+      },
+    );
+  }
+
+  const recent = (
+    recentResult.data?.viewer?.zones?.[0]?.httpRequestsAdaptiveGroups ?? []
+  ).map((group) => ({
+    datetime: group.dimensions.datetime,
+    method: group.dimensions.clientRequestHTTPMethodName,
+    host: group.dimensions.clientRequestHTTPHost,
+    path: group.dimensions.clientRequestPath,
+    status: group.dimensions.edgeResponseStatus,
+    count: group.count ?? 0,
+  }));
+
+  return {
+    data: {
+      since,
+      until,
+      total,
+      mitigated,
+      servedByCloudflare,
+      servedByOrigin,
+      points,
+      recent,
+    },
+    error: recentResult.error,
+  };
+}
+
+async function fetchOverview(): Promise<CloudflareOverview> {  const fetchedAt = new Date().toISOString();
   const { token, zoneId } = getConfig();
 
   if (!token || !zoneId) {
@@ -203,6 +445,7 @@ async function fetchOverview(): Promise<CloudflareOverview> {
       error: null,
       zone: null,
       analytics: null,
+      traffic: null,
       warnings: [],
     };
   }
@@ -215,16 +458,23 @@ async function fetchOverview(): Promise<CloudflareOverview> {
       error: zoneResult.error ?? "Gagal mengambil data zona Cloudflare.",
       zone: null,
       analytics: null,
+      traffic: null,
       warnings: [],
     };
   }
 
   const zone = zoneResult.data;
-  const analyticsResult = await getAnalytics(token, zoneId);
+  const [analyticsResult, trafficResult] = await Promise.all([
+    getAnalytics(token, zoneId),
+    getTraffic(token, zoneId),
+  ]);
   const warnings: string[] = [];
 
   if (analyticsResult.error) {
     warnings.push(`Analytics: ${analyticsResult.error}`);
+  }
+  if (trafficResult.error) {
+    warnings.push(`HTTP requests: ${trafficResult.error}`);
   }
 
   return {
@@ -247,6 +497,7 @@ async function fetchOverview(): Promise<CloudflareOverview> {
       modifiedOn: zone.modified_on,
     },
     analytics: analyticsResult.data,
+    traffic: trafficResult.data,
     warnings,
   };
 }

@@ -37,6 +37,33 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
+function formatTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
+
+function formatJakarta(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "short",
+    timeStyle: "medium",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
+
+function statusClass(status: number): string {
+  if (status >= 500) return "bg-red-50 text-red-700";
+  if (status >= 400) return "bg-amber-50 text-amber-700";
+  if (status >= 300) return "bg-sky-50 text-sky-700";
+  return "bg-emerald-50 text-emerald-700";
+}
+
 export default async function CloudflarePanel() {
   const cf = await getCloudflareOverview();
 
@@ -165,6 +192,151 @@ export default async function CloudflarePanel() {
           </p>
         </div>
       </div>
+
+      <div className="border-t border-slate-100 p-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            HTTP requests · 1 jam terakhir
+          </h3>
+          {cf.traffic && (
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-rose-500" />
+                Mitigated {formatNumber(cf.traffic.mitigated)}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-orange-400" />
+                Served by Cloudflare {formatNumber(cf.traffic.servedByCloudflare)}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-sky-500" />
+                Served by Origin {formatNumber(cf.traffic.servedByOrigin)}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {cf.traffic ? (
+          <>
+            <div className="mt-4 flex h-32 items-end gap-[2px]">
+              {cf.traffic.points.map((point) => {
+                const max = Math.max(
+                  1,
+                  ...cf.traffic!.points.map((item) => item.total),
+                );
+                const height =
+                  point.total > 0
+                    ? Math.max((point.total / max) * 100, 4)
+                    : 1;
+                const origin =
+                  point.total > 0
+                    ? (point.servedByOrigin / point.total) * 100
+                    : 0;
+                const cloudflare =
+                  point.total > 0
+                    ? (point.servedByCloudflare / point.total) * 100
+                    : 0;
+
+                return (
+                  <div
+                    key={point.minute}
+                    className="flex h-full flex-1 items-end"
+                    title={`${formatTime(point.minute)} · ${point.total} requests`}
+                  >
+                    <div
+                      className="flex w-full flex-col justify-end overflow-hidden rounded-t-sm"
+                      style={{ height: `${height}%` }}
+                    >
+                      <div
+                        className="w-full bg-sky-500"
+                        style={{ height: `${origin}%` }}
+                      />
+                      <div
+                        className="w-full bg-orange-400"
+                        style={{ height: `${cloudflare}%` }}
+                      />
+                      <div
+                        className="w-full bg-rose-500"
+                        style={{
+                          height: `${
+                            point.total > 0
+                              ? (point.mitigated / point.total) * 100
+                              : 0
+                          }%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-1 flex justify-between text-[10px] text-slate-400">
+              <span>{formatTime(cf.traffic.since)}</span>
+              <span>{formatTime(cf.traffic.until)}</span>
+            </div>
+          </>
+        ) : (
+          <p className="mt-3 text-xs text-slate-500">
+            Data HTTP requests tidak tersedia dengan izin token saat ini.
+          </p>
+        )}
+      </div>
+
+      {cf.traffic && cf.traffic.recent.length > 0 && (
+        <div className="border-t border-slate-100 p-5">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Recent requests
+          </h3>
+          <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-slate-200">
+            <table className="w-full min-w-[760px] text-left text-xs">
+              <thead className="sticky top-0 bg-slate-50 text-slate-500">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Time (WIB)</th>
+                  <th className="px-3 py-2 font-medium">Method</th>
+                  <th className="px-3 py-2 font-medium">Host</th>
+                  <th className="px-3 py-2 font-medium">Path</th>
+                  <th className="px-3 py-2 font-medium">Status</th>
+                  <th className="px-3 py-2 font-medium">Count</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {cf.traffic.recent.map((request, index) => (
+                  <tr
+                    key={`${request.datetime}-${request.path}-${index}`}
+                  >
+                    <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-slate-500">
+                      {formatJakarta(request.datetime)}
+                    </td>
+                    <td className="px-3 py-2">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-700">
+                        {request.method}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-slate-600">
+                      {request.host}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-[11px] text-slate-700">
+                      {request.path}
+                    </td>
+                    <td className="px-3 py-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${statusClass(
+                          request.status,
+                        )}`}
+                      >
+                        {request.status}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-slate-600">
+                      {formatNumber(request.count)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="border-t border-slate-100 p-5">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
