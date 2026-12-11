@@ -2,7 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Loader2, Pencil, Search, X } from "lucide-react";
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  Loader2,
+  Pencil,
+  Search,
+  X,
+} from "lucide-react";
 import type { AdminVoter, VoterToken } from "@/lib/admin-data";
 import { updateVoterName } from "@/actions/admin-voters";
 import ResetPasswordButton from "./ResetPasswordButton";
@@ -382,6 +390,32 @@ export default function VoterCards({
                     }
                     mono
                   />
+                  <div className="flex items-center gap-2">
+                    <span className="w-[76px] shrink-0 text-[11px] text-slate-500">
+                      PDDIKTI
+                    </span>
+                    {voter.sourceId ? (
+                      <a
+                        href={`https://pddikti.kemdiktisaintek.go.id/detail-mahasiswa/${encodeURIComponent(
+                          voter.sourceId,
+                        )}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Buka detail mahasiswa di PDDIKTI"
+                        className="flex min-w-0 flex-1 items-center justify-end gap-1 truncate text-xs font-medium text-blue-600 hover:underline"
+                      >
+                        Lihat detail
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                    ) : (
+                      <>
+                        <span className="flex-1 text-right text-xs text-slate-400">
+                          -
+                        </span>
+                        <span className="w-5 shrink-0" />
+                      </>
+                    )}
+                  </div>
                   <Detail
                     label="Hash"
                     value={voter.passwordHash}
