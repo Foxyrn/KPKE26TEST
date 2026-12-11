@@ -55,6 +55,7 @@ export type AdminVoter = {
 
 export type VoterToken = {
   token: string;
+  createdAt: string | null;
   isUsed: boolean;
   expiresAt: string | null;
   isExpired: boolean;
@@ -209,6 +210,7 @@ export async function getVoterTokens(): Promise<Map<string, VoterToken>> {
       generated_for: string | null;
       is_used: boolean;
       expires_at: string | null;
+      created_at: string | null;
     }[]) {
       if (!row.generated_for) continue;
 
@@ -220,6 +222,7 @@ export async function getVoterTokens(): Promise<Map<string, VoterToken>> {
       if (!existing || (existing.isUsed && !row.is_used)) {
         tokens.set(row.generated_for, {
           token: row.token,
+          createdAt: row.created_at ?? null,
           isUsed: Boolean(row.is_used),
           expiresAt,
           isExpired,

@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/admin-session";
 import { formatVoterName } from "@/lib/format";
+import { getStudentByNim, getStudentNameMap } from "@/lib/student-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 const NIM_PATTERN = /^\d{6,20}$/;
@@ -153,14 +154,22 @@ function parseEntries(parsed: unknown): ImportEntry[] {
   return [...unique.values()];
 }
 
-async function buildRows(
-  entries: ImportEntry[],
-): Promise<{ rows: VoterRow[]; credentials: Credential[] }> {
+async function buildRows(entries: ImportEntry[]): Promise<{
+  rows: VoterRow[];
+  credentials: Credential[];
+  missing: string[];
+}> {
+  const nameMap = await getStudentNameMap(entries.map((entry) => entry.nim));
+  const validEntries = entries.filter((entry) => nameMap.has(entry.nim));
+  const missing = entries
+    .filter((entry) => !nameMap.has(entry.nim))
+    .map((entry) => entry.nim);
+
   const rows: VoterRow[] = [];
   const credentials: Credential[] = [];
 
-  for (let index = 0; index < entries.length; index += 10) {
-    const chunk = entries.slice(index, index + 10);
+  for (let index = 0; index < validEntries.length; index += 10) {
+    const chunk = validEntries.slice(index, index + 10);
     const hashed = await Promise.all(
       chunk.map(async (entry) => {
         const generatedPassword = entry.password ? null : generatePassword();
@@ -172,7 +181,7 @@ async function buildRows(
 
         return {
           nim: entry.nim,
-          name: formatVoterName(entry.name || DEFAULT_NAME),
+          name: formatVoterName(nameMap.get(entry.nim) ?? DEFAULT_NAME),
           password_hash: await bcrypt.hash(password, PASSWORD_COST),
           password_plain: password,
           has_voted: false,
@@ -182,7 +191,7 @@ async function buildRows(
     rows.push(...hashed);
   }
 
-  return { rows, credentials };
+  return { rows, credentials, missing };
 }
 
 async function findExistingNims(nims: string[]): Promise<Set<string>> {
@@ -233,6 +242,14 @@ export async function addVoter(formData: FormData) {
     const existing = await findExistingNims([nim]);
     if (existing.has(nim)) {
       return { success: false, message: `NIM ${nim} sudah terdaftar.` };
+    }
+
+    const student = await getStudentByNim(nim);
+    if (!student) {
+      return {
+        success: false,
+        message: `NIM ${nim} tidak ada di Database mahasiswa.`,
+      };
     }
 
     const { rows, credentials } = await buildRows([{ nim }]);
@@ -585,6 +602,7 @@ export async function loadVotersBackup(payload: string) {
   }
 
   const admin = getSupabaseAdmin();
+  const nameMap = await getStudentNameMap([...unique.keys()]);
   const rows: BackupVoter[] = [];
   const credentials: Credential[] = [];
 
@@ -610,7 +628,9 @@ export async function loadVotersBackup(payload: string) {
 
     rows.push({
       nim,
-      name: formatVoterName(toTrimmedString(row.name) ?? DEFAULT_NAME),
+      name: formatVoterName(
+        nameMap.get(nim) ?? toTrimmedString(row.name) ?? DEFAULT_NAME,
+      ),
       password_plain: plain,
       password_hash: passwordHash,
       has_voted: toBoolean(row.has_voted),
@@ -688,14 +708,40 @@ export async function importVoters(formData: FormData) {
       };
     }
 
-    const { rows, credentials } = await buildRows(newEntries);
+    const { rows, credentials, missing } = await buildRows(newEntries);
+
+    if (rows.length === 0) {
+      return {
+        success: false,
+        message:
+          missing.length > 0
+            ? `Tidak ada NIM yang cocok di Database: ${missing
+                .slice(0, 10)
+                .join(", ")}${missing.length > 10 ? ", ..." : ""}.`
+            : "Tidak ada NIM baru untuk diproses.",
+        credentials: [],
+      };
+    }
+
     await insertRows(rows);
     revalidatePath("/admin/voters");
     revalidatePath("/admin/dashboard");
 
+    const parts = [
+      `${rows.length} NIM baru diproses.`,
+      `${existing.size} NIM sudah ada dilewati.`,
+    ];
+    if (missing.length > 0) {
+      parts.push(
+        `${missing.length} NIM tidak ada di Database: ${missing
+          .slice(0, 10)
+          .join(", ")}${missing.length > 10 ? ", ..." : ""}.`,
+      );
+    }
+
     return {
       success: true,
-      message: `${rows.length} NIM baru diproses. ${existing.size} NIM sudah ada dilewati.`,
+      message: parts.join(" "),
       credentials,
     };
   } catch (error) {

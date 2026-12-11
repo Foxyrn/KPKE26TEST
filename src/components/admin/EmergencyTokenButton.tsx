@@ -55,7 +55,7 @@ export default function EmergencyTokenButton({
           ? "Pemilih sudah menggunakan hak suara"
           : "Buat token darurat sekali pakai"
       }
-      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-200 px-2 py-1 text-[10px] font-medium text-amber-700 transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-amber-200 px-2 py-2 text-xs font-medium text-amber-700 transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {loading ? (
         <Loader2 className="h-3 w-3 animate-spin" />

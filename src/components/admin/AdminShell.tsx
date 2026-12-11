@@ -6,6 +6,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
+  Database,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -20,6 +21,7 @@ import { adminLogout } from "@/actions/admin-auth";
 const NAV_ITEMS = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/voters", label: "Pemilih", icon: Users },
+  { href: "/admin/database", label: "Database", icon: Database },
   { href: "/admin/candidates", label: "Kandidat", icon: UserRound },
   { href: "/admin/results", label: "Hasil Suara", icon: BarChart3 },
   { href: "/admin/settings", label: "Pengaturan", icon: Settings },

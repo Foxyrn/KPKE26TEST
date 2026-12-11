@@ -67,7 +67,8 @@ export default function VoterImportForms() {
             <code className="rounded bg-slate-100 px-1 py-0.5 text-[11px]">
               {`["261910201072","261910201073"]`}
             </code>
-            . Password opsional; jika kosong digenerate acak 8 karakter.
+            . Nama diambil otomatis dari Database; NIM harus terdaftar di sana.
+            Password opsional; jika kosong digenerate acak 8 karakter.
           </p>
           <input
             ref={fileRef}
@@ -109,8 +110,8 @@ export default function VoterImportForms() {
             </h2>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Masukkan NIM. Password acak 8 karakter akan tampil di kartu
-            pemilih.
+            Masukkan NIM yang terdaftar di Database. Nama diambil otomatis,
+            password acak 8 karakter akan tampil di kartu pemilih.
           </p>
           <input
             ref={nimRef}

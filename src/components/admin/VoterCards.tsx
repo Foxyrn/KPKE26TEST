@@ -20,6 +20,23 @@ function formatDate(value: string | null): string {
   }).format(date);
 }
 
+function formatTokenCreatedAt(value: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? "";
+  return `(${part("day")}/${part("month")}:${part("hour")}:${part("minute")})`;
+}
+
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -323,6 +340,14 @@ export default function VoterCards({
                         >
                           {token.token}
                         </code>
+                        {formatTokenCreatedAt(token.createdAt) && (
+                          <span
+                            className="shrink-0 font-mono text-[9px] text-slate-400"
+                            title={`Token dibuat ${formatDate(token.createdAt)}`}
+                          >
+                            {formatTokenCreatedAt(token.createdAt)}
+                          </span>
+                        )}
                         <span
                           className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium ${tokenStatus.className}`}
                         >
@@ -366,7 +391,7 @@ export default function VoterCards({
                 </div>
 
                 <div className="mt-auto border-t border-slate-100 pt-3">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <ResetPasswordButton nim={voter.nim} />
                     <EmergencyTokenButton
                       nim={voter.nim}

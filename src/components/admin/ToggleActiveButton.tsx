@@ -33,7 +33,7 @@ export default function ToggleActiveButton({
       type="button"
       onClick={handleToggle}
       disabled={loading}
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
         active
           ? "border-amber-200 text-amber-700 hover:bg-amber-50"
           : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"

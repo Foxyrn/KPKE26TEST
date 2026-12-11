@@ -52,11 +52,12 @@ export default async function AdminVotersPage() {
 
         <p className="text-xs text-slate-500">
           Password asli tampil di setiap kartu (khusus admin). Password acak 8
-          karakter dibuat saat import/tambah/reset. Device ID/fingerprint
-          muncul otomatis setelah pemilih login dari perangkatnya (import tidak
-          bisa mengetahui perangkat). Nonaktifkan memblokir login manual dan
-          Google berikutnya. Token Darurat dibuat admin, sekali pakai, dan
-          berlaku 15 menit.
+          karakter dibuat saat import/tambah/reset. Nama diambil dari Database
+          saat import/tambah dan bisa diedit lewat ikon pensil. Device
+          ID/fingerprint muncul otomatis setelah pemilih login dari
+          perangkatnya (import tidak bisa mengetahui perangkat). Nonaktifkan
+          memblokir login manual dan Google berikutnya. Token Darurat dibuat
+          admin, sekali pakai, dan berlaku 15 menit.
         </p>
       </div>
     </AdminShell>
