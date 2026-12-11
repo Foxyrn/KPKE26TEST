@@ -11,23 +11,37 @@ import {
 import Background from "@/components/Background";
 import MaintenancePage from "@/components/MaintenancePage";
 import PageStatusGuard from "@/components/PageStatusGuard";
+import SessionGuard from "@/components/SessionGuard";
 import VoterNavbar from "@/components/landing/VoterNavbar";
 import { formatSchedule } from "@/lib/format";
-import { getVoterSession } from "@/lib/session";
+import { getVoterSessionState } from "@/lib/session";
 import { getPageStatus } from "@/lib/settings";
 import { getVoterState, getVotingState } from "@/lib/voting";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
+type HomeProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function Home({ searchParams }: HomeProps) {
   const pageStatus = await getPageStatus("landing");
   if (pageStatus === "hidden") notFound();
   if (pageStatus === "maintenance") {
     return <MaintenancePage title="Landing Page" page="landing" />;
   }
 
-  const session = await getVoterSession();
-  if (!session) redirect("/login?force=1");
+  const { session, reason } = await getVoterSessionState();
+  if (!session) {
+    redirect(
+      reason === "kicked"
+        ? "/login?force=1&reason=kicked"
+        : "/login?force=1",
+    );
+  }
+
+  const params = await searchParams;
+  const notice = typeof params.notice === "string" ? params.notice : "";
 
   const [voting, voter] = await Promise.all([
     getVotingState(),
@@ -60,10 +74,16 @@ export default async function Home() {
     <div className="relative isolate flex flex-1 flex-col overflow-hidden bg-primary text-white">
       <Background />
       <PageStatusGuard page="landing" />
+      <SessionGuard />
       <VoterNavbar name={name} nim={session.nim} votingOpen={isOpen} />
 
       <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
         <div className="w-full">
+          {notice === "kicked" && (
+            <div className="mb-4 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-4 py-3 text-sm text-emerald-100">
+              Login berhasil. Sesi di perangkat lain telah dikeluarkan.
+            </div>
+          )}
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent sm:text-sm">
             Komisi Pemilihan Ketua Himpunan Mahasiswa Elektro
           </p>

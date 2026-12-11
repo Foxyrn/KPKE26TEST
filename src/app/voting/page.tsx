@@ -4,8 +4,9 @@ import { Vote } from "lucide-react";
 import Background from "@/components/Background";
 import MaintenancePage from "@/components/MaintenancePage";
 import PageStatusGuard from "@/components/PageStatusGuard";
+import SessionGuard from "@/components/SessionGuard";
 import VoterNavbar from "@/components/landing/VoterNavbar";
-import { getVoterSession } from "@/lib/session";
+import { getVoterSessionState } from "@/lib/session";
 import { getPageStatus } from "@/lib/settings";
 import { getVoterState, getVotingState } from "@/lib/voting";
 
@@ -22,8 +23,14 @@ export default async function VotingPage() {
     return <MaintenancePage title="Bilik Suara" page="voting" />;
   }
 
-  const session = await getVoterSession();
-  if (!session) redirect("/login?force=1");
+  const { session, reason } = await getVoterSessionState();
+  if (!session) {
+    redirect(
+      reason === "kicked"
+        ? "/login?force=1&reason=kicked"
+        : "/login?force=1",
+    );
+  }
 
   const [voting, voter] = await Promise.all([
     getVotingState(),
@@ -44,6 +51,7 @@ export default async function VotingPage() {
     <div className="relative isolate flex flex-1 flex-col overflow-hidden bg-primary text-white">
       <Background />
       <PageStatusGuard page="voting" />
+      <SessionGuard />
       <VoterNavbar name={name} nim={session.nim} votingOpen={isOpen} />
 
       <main className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 items-center justify-center px-4 py-12 sm:px-6">

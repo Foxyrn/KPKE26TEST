@@ -42,10 +42,12 @@ function GoogleIcon() {
 
 export default function LoginForm({
   initialError = "",
+  initialNotice = "",
   captchaVerified: initialCaptchaVerified = false,
   cloudflareEnabled = true,
 }: {
   initialError?: string;
+  initialNotice?: string;
   captchaVerified?: boolean;
   cloudflareEnabled?: boolean;
 }) {
@@ -218,6 +220,15 @@ export default function LoginForm({
               atau NIM dan password dari panitia.
             </p>
           </header>
+
+          {initialNotice && (
+            <div
+              role="status"
+              className="mx-auto mt-3 w-[88%] rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-center text-[11px] font-medium text-amber-100 sm:w-full sm:text-xs"
+            >
+              {initialNotice}
+            </div>
+          )}
 
           {error && (
             <div

@@ -26,7 +26,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const session = await getVoterSession();
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : "";
+  const reason = typeof params.reason === "string" ? params.reason : "";
   const forceLogin = params.force === "1";
+  const notice =
+    reason === "kicked"
+      ? "Sesi Anda berakhir karena akun ini login di perangkat lain."
+      : "";
   const cloudflareEnabled = await getCloudflareEnabled();
   const captchaVerified = cloudflareEnabled
     ? await isCaptchaVerified()
@@ -41,6 +46,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <PageStatusGuard page="login" />
       <LoginForm
         initialError={error}
+        initialNotice={notice}
         captchaVerified={captchaVerified}
         cloudflareEnabled={cloudflareEnabled}
       />

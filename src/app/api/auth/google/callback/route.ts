@@ -10,6 +10,7 @@ type StartSessionResult = {
   message?: string;
   name?: string;
   session_version?: number;
+  kicked?: boolean;
 };
 
 function resolveBaseUrl(req: Request): string {
@@ -135,7 +136,8 @@ export async function GET(req: Request) {
       return loginError(req, "Gagal memulai sesi. Silakan coba lagi.");
     }
 
-    const response = redirectTo(req, "/");
+    const destination = started.kicked ? "/?notice=kicked" : "/";
+    const response = redirectTo(req, destination);
     const cookie = await createVoterSessionCookie({
       nim: voter.nim,
       name: started.name,

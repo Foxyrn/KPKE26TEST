@@ -13,6 +13,7 @@ type StartSessionResult = {
   message?: string;
   name?: string;
   session_version?: number;
+  kicked?: boolean;
 };
 
 export async function clientLogin(formData: FormData) {
@@ -119,7 +120,7 @@ export async function clientLogin(formData: FormData) {
     name: started.name,
     v: started.session_version,
   });
-  redirect("/");
+  redirect(started.kicked ? "/?notice=kicked" : "/");
 }
 
 export async function logout() {

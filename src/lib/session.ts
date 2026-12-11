@@ -74,17 +74,32 @@ export async function createVoterSessionCookie(
   };
 }
 
-async function readVoterSession(): Promise<VoterSession | null> {  const secret = getSecret();
-  if (!secret) return null;
+export type VoterSessionReason =
+  | "none"
+  | "invalid"
+  | "inactive"
+  | "kicked"
+  | "ok";
+
+export type VoterSessionState = {
+  session: VoterSession | null;
+  reason: VoterSessionReason;
+};
+
+async function readVoterSessionState(): Promise<VoterSessionState> {
+  const secret = getSecret();
+  if (!secret) return { session: null, reason: "invalid" };
 
   const raw = (await cookies()).get(COOKIE_NAME)?.value;
-  if (!raw) return null;
+  if (!raw) return { session: null, reason: "none" };
 
   const [payload, signature] = raw.split(".");
-  if (!payload || !signature) return null;
+  if (!payload || !signature) return { session: null, reason: "invalid" };
 
   const expected = sign(payload, secret);
-  if (!safeEqual(signature, expected)) return null;
+  if (!safeEqual(signature, expected)) {
+    return { session: null, reason: "invalid" };
+  }
 
   let parsed: { nim?: unknown; name?: unknown; v?: unknown };
   try {
@@ -92,7 +107,7 @@ async function readVoterSession(): Promise<VoterSession | null> {  const secret 
       Buffer.from(payload, "base64url").toString("utf8"),
     ) as { nim?: unknown; name?: unknown; v?: unknown };
   } catch {
-    return null;
+    return { session: null, reason: "invalid" };
   }
 
   if (
@@ -100,7 +115,7 @@ async function readVoterSession(): Promise<VoterSession | null> {  const secret 
     typeof parsed.name !== "string" ||
     typeof parsed.v !== "number"
   ) {
-    return null;
+    return { session: null, reason: "invalid" };
   }
 
   try {
@@ -111,17 +126,28 @@ async function readVoterSession(): Promise<VoterSession | null> {  const secret 
       .eq("nim", parsed.nim)
       .maybeSingle();
 
-    if (!data || data.is_active === false) return null;
-    if (Number(data.session_version) !== parsed.v) return null;
+    if (!data || data.is_active === false) {
+      return { session: null, reason: "inactive" };
+    }
+    if (Number(data.session_version) !== parsed.v) {
+      return { session: null, reason: "kicked" };
+    }
 
-    return { nim: data.nim, name: data.name, v: parsed.v };
+    return {
+      session: { nim: data.nim, name: data.name, v: parsed.v },
+      reason: "ok",
+    };
   } catch {
-    return null;
+    return { session: null, reason: "invalid" };
   }
 }
 
+export async function getVoterSessionState(): Promise<VoterSessionState> {
+  return readVoterSessionState();
+}
+
 export async function getVoterSession(): Promise<VoterSession | null> {
-  return readVoterSession();
+  return (await readVoterSessionState()).session;
 }
 
 export async function setVoterSession(session: VoterSession): Promise<void> {
