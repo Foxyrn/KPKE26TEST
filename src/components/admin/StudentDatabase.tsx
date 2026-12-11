@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Download, ExternalLink, Loader2, Plus, Search, X } from "lucide-react";
 import type { StudentRecord } from "@/lib/student-data";
 import { addStudent } from "@/actions/admin-students";
+import DeleteStudentButton from "./DeleteStudentButton";
 
 type Message = { type: "success" | "error"; text: string } | null;
 
@@ -237,7 +238,7 @@ export default function StudentDatabase({
         </div>
 
         <div className="max-h-[36rem] overflow-auto">
-          <table className="w-full min-w-[760px] text-left text-xs">
+          <table className="w-full min-w-[820px] text-left text-xs">
             <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
               <tr>
                 <th className="px-4 py-2 font-medium">NIM</th>
@@ -245,6 +246,7 @@ export default function StudentDatabase({
                 <th className="px-4 py-2 font-medium">Universitas</th>
                 <th className="px-4 py-2 font-medium">Program Studi</th>
                 <th className="px-4 py-2 font-medium">PDDIKTI</th>
+                <th className="px-4 py-2 text-right font-medium">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -276,12 +278,18 @@ export default function StudentDatabase({
                       <ExternalLink className="h-3 w-3 shrink-0" />
                     </a>
                   </td>
+                  <td className="whitespace-nowrap px-4 py-2 text-right">
+                    <DeleteStudentButton
+                      nim={student.nim}
+                      name={student.name}
+                    />
+                  </td>
                 </tr>
               ))}
               {filtered.length === 0 && (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={6}
                     className="px-4 py-8 text-center text-slate-500"
                   >
                     Tidak ada data yang cocok.
