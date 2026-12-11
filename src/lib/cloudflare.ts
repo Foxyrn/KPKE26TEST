@@ -134,6 +134,17 @@ type CfRateLimitRuleset = {
 
 const RATE_LIMIT_DESCRIPTION = "KPK26 rate limiter";
 
+function describeCloudflareError(message: string): string {
+  if (
+    /not authorized|unauthorized|authentication error|invalid api token|10000|9109/i.test(
+      message,
+    )
+  ) {
+    return `${message}. Periksa kredensial Cloudflare: isi CLOUDFLARE_API_EMAIL + CLOUDFLARE_GLOBAL_API_KEY, atau pakai API Token dengan izin Zone.WAF/Rate Limiting Edit.`;
+  }
+  return message;
+}
+
 export type CloudflareTraffic = {
   since: string;
   until: string;
@@ -674,7 +685,9 @@ async function fetchRateLimitRuleset(
     if (!response.ok || !body?.success) {
       return {
         data: null,
-        error: body?.errors?.[0]?.message ?? `HTTP ${response.status}`,
+        error: describeCloudflareError(
+          body?.errors?.[0]?.message ?? `HTTP ${response.status}`,
+        ),
       };
     }
 
@@ -717,7 +730,9 @@ async function putRateLimitRules(
     if (!response.ok || !body?.success) {
       return {
         success: false,
-        message: body?.errors?.[0]?.message ?? `HTTP ${response.status}`,
+        message: describeCloudflareError(
+          body?.errors?.[0]?.message ?? `HTTP ${response.status}`,
+        ),
       };
     }
 
