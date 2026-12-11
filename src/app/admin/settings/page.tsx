@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 import AnalysisPanel from "@/components/admin/AnalysisPanel";
 import AnalysisToggle from "@/components/admin/AnalysisToggle";
+import CloudflarePanel from "@/components/admin/CloudflarePanel";
 import CloudflareSwitch from "@/components/admin/CloudflareSwitch";
 import PageStatusControl from "@/components/admin/PageStatusControl";
 import { getAdminSession } from "@/lib/admin-session";
@@ -67,6 +68,8 @@ export default async function AdminSettingsPage() {
             Atur keamanan login, status halaman, dan pantau analisis situs.
           </p>
         </header>
+
+        <CloudflarePanel />
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="space-y-6">
