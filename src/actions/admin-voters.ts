@@ -5,7 +5,11 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/admin-session";
 import { formatVoterName } from "@/lib/format";
-import { getStudentByNim, getStudentNameMap } from "@/lib/student-data";
+import {
+  getStudentByNim,
+  getStudentNameMap,
+  getStudents,
+} from "@/lib/student-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 const NIM_PATTERN = /^\d{6,20}$/;
@@ -38,6 +42,7 @@ type VoterRow = {
 
 type Credential = {
   nim: string;
+  name?: string;
   password: string;
 };
 
@@ -176,7 +181,11 @@ async function buildRows(entries: ImportEntry[]): Promise<{
         const password = entry.password || generatedPassword || "";
 
         if (generatedPassword) {
-          credentials.push({ nim: entry.nim, password: generatedPassword });
+          credentials.push({
+            nim: entry.nim,
+            name: nameMap.get(entry.nim) ?? undefined,
+            password: generatedPassword,
+          });
         }
 
         return {
@@ -621,7 +630,11 @@ export async function loadVotersBackup(payload: string) {
     if (!passwordHash) {
       if (!plain) {
         plain = generatePassword();
-        credentials.push({ nim, password: plain });
+        credentials.push({
+          nim,
+          name: nameMap.get(nim) ?? toTrimmedString(row.name) ?? undefined,
+          password: plain,
+        });
       }
       passwordHash = await bcrypt.hash(plain, PASSWORD_COST);
     }
@@ -749,6 +762,78 @@ export async function importVoters(formData: FormData) {
       success: false,
       message:
         error instanceof Error ? error.message : "Gagal import pemilih.",
+    };
+  }
+}
+
+export async function importAllStudents() {
+  if (!(await getAdminSession())) {
+    return {
+      success: false,
+      message: "Sesi admin tidak valid.",
+      credentials: [],
+    };
+  }
+
+  try {
+    const students = await getStudents();
+    if (students.length === 0) {
+      return {
+        success: false,
+        message: "Database mahasiswa masih kosong.",
+        credentials: [],
+      };
+    }
+
+    const existing = await findExistingNims(
+      students.map((student) => student.nim),
+    );
+    const entries = students
+      .filter((student) => !existing.has(student.nim))
+      .map((student) => ({ nim: student.nim }));
+
+    if (entries.length === 0) {
+      return {
+        success: true,
+        message: `Semua NIM di Database sudah menjadi pemilih (${existing.size} dilewati).`,
+        credentials: [],
+      };
+    }
+
+    const { rows, credentials, missing } = await buildRows(entries);
+    if (rows.length === 0) {
+      return {
+        success: false,
+        message: "Tidak ada NIM valid untuk diimport.",
+        credentials: [],
+      };
+    }
+
+    await insertRows(rows);
+    revalidatePath("/admin/voters");
+    revalidatePath("/admin/dashboard");
+
+    const parts = [
+      `${rows.length} pemilih baru ditambahkan dari Database.`,
+      `${existing.size} NIM sudah ada dilewati.`,
+    ];
+    if (missing.length > 0) {
+      parts.push(`${missing.length} NIM tidak ditemukan di Database.`);
+    }
+
+    return {
+      success: true,
+      message: parts.join(" "),
+      credentials,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Gagal import pemilih dari Database.",
+      credentials: [],
     };
   }
 }
