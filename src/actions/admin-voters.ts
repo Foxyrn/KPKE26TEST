@@ -1,20 +1,14 @@
 "use server";
 
 import { randomInt } from "crypto";
-import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/admin-session";
 import { formatVoterName } from "@/lib/format";
-import {
-  getStudentByNim,
-  getStudentNameMap,
-  getStudents,
-} from "@/lib/student-data";
+import { getStudentNameMap, getStudents } from "@/lib/student-data";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 const NIM_PATTERN = /^\d{6,20}$/;
 const DEFAULT_NAME = "Mahasiswa";
-const PASSWORD_COST = 10;
 const PASSWORD_LENGTH = 8;
 const EMERGENCY_TOKEN_LENGTH = 8;
 const EMERGENCY_TOKEN_TTL_MINUTES = 15;
@@ -30,14 +24,6 @@ type ImportEntry = {
   nim: string;
   name?: string;
   password?: string;
-};
-
-type VoterRow = {
-  nim: string;
-  name: string;
-  password_hash: string;
-  password_plain: string;
-  has_voted: boolean;
 };
 
 type Credential = {
@@ -239,50 +225,6 @@ function parseCsvEntries(text: string): ImportEntry[] {
   return [...unique.values()];
 }
 
-async function buildRows(entries: ImportEntry[]): Promise<{
-  rows: VoterRow[];
-  credentials: Credential[];
-  missing: string[];
-}> {
-  const nameMap = await getStudentNameMap(entries.map((entry) => entry.nim));
-  const validEntries = entries.filter((entry) => nameMap.has(entry.nim));
-  const missing = entries
-    .filter((entry) => !nameMap.has(entry.nim))
-    .map((entry) => entry.nim);
-
-  const rows: VoterRow[] = [];
-  const credentials: Credential[] = [];
-
-  for (let index = 0; index < validEntries.length; index += 10) {
-    const chunk = validEntries.slice(index, index + 10);
-    const hashed = await Promise.all(
-      chunk.map(async (entry) => {
-        const generatedPassword = entry.password ? null : generatePassword();
-        const password = entry.password || generatedPassword || "";
-
-        if (generatedPassword) {
-          credentials.push({
-            nim: entry.nim,
-            name: nameMap.get(entry.nim) ?? undefined,
-            password: generatedPassword,
-          });
-        }
-
-        return {
-          nim: entry.nim,
-          name: formatVoterName(nameMap.get(entry.nim) ?? DEFAULT_NAME),
-          password_hash: await bcrypt.hash(password, PASSWORD_COST),
-          password_plain: password,
-          has_voted: false,
-        };
-      }),
-    );
-    rows.push(...hashed);
-  }
-
-  return { rows, credentials, missing };
-}
-
 async function buildBulkRows(entries: ImportEntry[]): Promise<{
   rows: { nim: string; name: string; password: string }[];
   credentials: Credential[];
@@ -340,20 +282,6 @@ async function findExistingNims(nims: string[]): Promise<Set<string>> {
   return existing;
 }
 
-async function insertRows(rows: VoterRow[]): Promise<void> {
-  const admin = getSupabaseAdmin();
-
-  for (let index = 0; index < rows.length; index += 100) {
-    const { error } = await admin
-      .from("voters")
-      .insert(rows.slice(index, index + 100));
-
-    if (error) {
-      throw new Error(error.message);
-    }
-  }
-}
-
 export async function addVoter(formData: FormData) {
   if (!(await getAdminSession())) {
     return { success: false, message: "Sesi admin tidak valid." };
@@ -370,16 +298,27 @@ export async function addVoter(formData: FormData) {
       return { success: false, message: `NIM ${nim} sudah terdaftar.` };
     }
 
-    const student = await getStudentByNim(nim);
-    if (!student) {
+    const { rows, credentials, missing } = await buildBulkRows([{ nim }]);
+    if (rows.length === 0 || missing.length > 0) {
       return {
         success: false,
         message: `NIM ${nim} tidak ada di Database mahasiswa.`,
       };
     }
 
-    const { rows, credentials } = await buildRows([{ nim }]);
-    await insertRows(rows);
+    const admin = getSupabaseAdmin();
+    const { data: inserted, error } = await admin.rpc(
+      "create_voters_bulk",
+      { p_rows: rows },
+    );
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+    if (!inserted) {
+      return { success: false, message: `NIM ${nim} gagal ditambahkan.` };
+    }
+
     revalidatePath("/admin/voters");
     revalidatePath("/admin/dashboard");
 
@@ -457,25 +396,17 @@ export async function resetVoterPassword(nim: string) {
 
   try {
     const admin = getSupabaseAdmin();
-    const { data: voter } = await admin
-      .from("voters")
-      .select("nim")
-      .eq("nim", normalizedNim)
-      .maybeSingle();
-
-    if (!voter) {
-      return { success: false, message: "NIM tidak ditemukan." };
-    }
-
     const password = generatePassword();
-    const passwordHash = await bcrypt.hash(password, PASSWORD_COST);
-    const { error } = await admin
-      .from("voters")
-      .update({ password_hash: passwordHash, password_plain: password })
-      .eq("nim", normalizedNim);
+    const { data: updated, error } = await admin.rpc("set_voter_password", {
+      p_nim: normalizedNim,
+      p_password: password,
+    });
 
     if (error) {
       return { success: false, message: error.message };
+    }
+    if (!updated) {
+      return { success: false, message: "NIM tidak ditemukan." };
     }
 
     revalidatePath("/admin/voters");
@@ -528,6 +459,45 @@ export async function setVoterActive(nim: string, active: boolean) {
       success: false,
       message:
         error instanceof Error ? error.message : "Gagal mengubah status.",
+    };
+  }
+}
+
+export async function restartVoterSession(nim: string) {
+  if (!(await getAdminSession())) {
+    return { success: false, message: "Sesi admin tidak valid." };
+  }
+
+  const normalizedNim = normalizeNim(nim);
+  if (!normalizedNim) {
+    return { success: false, message: "NIM tidak valid." };
+  }
+
+  try {
+    const admin = getSupabaseAdmin();
+    const { data, error } = await admin.rpc("restart_voter_session", {
+      p_nim: normalizedNim,
+    });
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+    if (!data) {
+      return { success: false, message: "Pemilih tidak ditemukan." };
+    }
+
+    revalidatePath("/admin/voters");
+    return {
+      success: true,
+      message: `Sesi ${normalizedNim} dihentikan.`,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Gagal menghentikan sesi pemilih.",
     };
   }
 }
@@ -731,20 +701,22 @@ export async function loadVotersBackup(payload: string) {
   const nameMap = await getStudentNameMap([...unique.keys()]);
   const rows: BackupVoter[] = [];
   const credentials: Credential[] = [];
+  const missingHashNims: string[] = [];
 
   for (const [nim, row] of unique) {
     const passwordPlain =
       typeof row.password_plain === "string" && row.password_plain.length > 0
         ? row.password_plain
         : null;
-    let passwordHash =
+    const passwordHash =
       typeof row.password_hash === "string" &&
       /^\$2[aby]\$/.test(row.password_hash)
         ? row.password_hash
-        : null;
+        : "";
     let plain = passwordPlain;
 
     if (!passwordHash) {
+      missingHashNims.push(nim);
       if (!plain) {
         plain = generatePassword();
         credentials.push({
@@ -753,7 +725,6 @@ export async function loadVotersBackup(payload: string) {
           password: plain,
         });
       }
-      passwordHash = await bcrypt.hash(plain, PASSWORD_COST);
     }
 
     rows.push({
@@ -788,6 +759,20 @@ export async function loadVotersBackup(payload: string) {
     }
 
     loaded += 1;
+  }
+
+  if (missingHashNims.length > 0) {
+    const { error } = await admin.rpc("hash_voter_passwords", {
+      p_nims: missingHashNims,
+    });
+
+    if (error) {
+      return {
+        success: false,
+        message: `Gagal meng-hash password: ${error.message}`,
+        credentials,
+      };
+    }
   }
 
   revalidatePath("/admin/voters");

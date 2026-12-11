@@ -5,6 +5,13 @@ import { setVoterSession } from "@/lib/session";
 
 const MAX_ACCOUNTS_PER_DEVICE = 10;
 
+type StartSessionResult = {
+  success?: boolean;
+  message?: string;
+  name?: string;
+  session_version?: number;
+};
+
 function resolveBaseUrl(req: Request): string {
   const envBase = process.env.NEXT_PUBLIC_BASE_URL;
   if (envBase) return envBase;
@@ -113,18 +120,26 @@ export async function GET(req: Request) {
       );
     }
 
-    if (voter.device_id && voter.device_id !== deviceId) {
-      return loginError(
-        req,
-        "Akun ini terkunci di perangkat lain. Gunakan perangkat tersebut atau hubungi panitia.",
-      );
+    const { data: sessionData, error: sessionError } = await admin.rpc(
+      "start_voter_session",
+      { p_nim: nim, p_device_id: deviceId },
+    );
+    const started = sessionData as StartSessionResult | null;
+
+    if (
+      sessionError ||
+      !started?.success ||
+      typeof started.name !== "string" ||
+      typeof started.session_version !== "number"
+    ) {
+      return loginError(req, "Gagal memulai sesi. Silakan coba lagi.");
     }
 
-    if (voter.device_id !== deviceId) {
-      await admin.from("voters").update({ device_id: deviceId }).eq("nim", nim);
-    }
-
-    await setVoterSession({ nim: voter.nim, name: voter.name });
+    await setVoterSession({
+      nim: voter.nim,
+      name: started.name,
+      v: started.session_version,
+    });
 
     return redirectTo(req, "/");
   } catch (error) {

@@ -1,6 +1,5 @@
 "use server";
 
-import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { clearVoterSession, setVoterSession } from "@/lib/session";
@@ -8,6 +7,13 @@ import { requireCaptcha } from "@/lib/captcha";
 import { assertPageActive } from "@/lib/page-guard";
 
 const MAX_ACCOUNTS_PER_DEVICE = 10;
+
+type StartSessionResult = {
+  success?: boolean;
+  message?: string;
+  name?: string;
+  session_version?: number;
+};
 
 export async function clientLogin(formData: FormData) {
   await assertPageActive("login");
@@ -44,11 +50,23 @@ export async function clientLogin(formData: FormData) {
 
   const { data: voter } = await admin
     .from("voters")
-    .select("nim, name, password_hash, device_id, is_active")
+    .select("nim, name, device_id, is_active")
     .eq("nim", nim)
     .maybeSingle();
 
-  if (!voter || !(await bcrypt.compare(password, voter.password_hash))) {
+  if (!voter) {
+    return {
+      error: "Akun Anda tidak terdaftar sebagai pemilih KPK 2026.",
+      clearForm: true,
+    };
+  }
+
+  const { data: passwordOk, error: verifyError } = await admin.rpc(
+    "verify_voter_password",
+    { p_nim: nim, p_password: password },
+  );
+
+  if (verifyError || !passwordOk) {
     return {
       error: "Akun Anda tidak terdaftar sebagai pemilih KPK 2026.",
       clearForm: true,
@@ -79,11 +97,28 @@ export async function clientLogin(formData: FormData) {
     };
   }
 
-  if (voter.device_id !== deviceId) {
-    await admin.from("voters").update({ device_id: deviceId }).eq("nim", nim);
+  const { data: sessionData, error: sessionError } = await admin.rpc(
+    "start_voter_session",
+    { p_nim: nim, p_device_id: deviceId },
+  );
+  const started = sessionData as StartSessionResult | null;
+
+  if (
+    sessionError ||
+    !started?.success ||
+    typeof started.name !== "string" ||
+    typeof started.session_version !== "number"
+  ) {
+    return {
+      error: "Gagal memulai sesi. Silakan coba lagi.",
+    };
   }
 
-  await setVoterSession({ nim: voter.nim, name: voter.name });
+  await setVoterSession({
+    nim: voter.nim,
+    name: started.name,
+    v: started.session_version,
+  });
   redirect("/");
 }
 

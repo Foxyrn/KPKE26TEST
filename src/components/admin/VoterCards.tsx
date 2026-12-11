@@ -17,6 +17,7 @@ import ResetPasswordButton from "./ResetPasswordButton";
 import ToggleActiveButton from "./ToggleActiveButton";
 import DeleteVoterButton from "./DeleteVoterButton";
 import EmergencyTokenButton from "./EmergencyTokenButton";
+import RestartSessionButton from "./RestartSessionButton";
 
 function formatDate(value: string | null): string {
   if (!value) return "-";
@@ -418,6 +419,10 @@ export default function VoterCards({
                 <div className="mt-auto border-t border-slate-100 pt-3">
                   <div className="grid grid-cols-2 gap-2">
                     <ResetPasswordButton nim={voter.nim} />
+                    <RestartSessionButton
+                      nim={voter.nim}
+                      name={voter.name}
+                    />
                     <EmergencyTokenButton
                       nim={voter.nim}
                       hasVoted={voter.hasVoted}
