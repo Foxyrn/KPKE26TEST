@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Loader2, Plus, Search, X } from "lucide-react";
+import { Download, ExternalLink, Loader2, Plus, Search, X } from "lucide-react";
 import type { StudentRecord } from "@/lib/student-data";
 import { addStudent } from "@/actions/admin-students";
 
@@ -237,13 +237,14 @@ export default function StudentDatabase({
         </div>
 
         <div className="max-h-[36rem] overflow-auto">
-          <table className="w-full min-w-[640px] text-left text-xs">
+          <table className="w-full min-w-[760px] text-left text-xs">
             <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
               <tr>
                 <th className="px-4 py-2 font-medium">NIM</th>
                 <th className="px-4 py-2 font-medium">Nama</th>
                 <th className="px-4 py-2 font-medium">Universitas</th>
                 <th className="px-4 py-2 font-medium">Program Studi</th>
+                <th className="px-4 py-2 font-medium">PDDIKTI</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -261,12 +262,30 @@ export default function StudentDatabase({
                   <td className="px-4 py-2 text-slate-500">
                     {student.programStudy}
                   </td>
+                  <td className="whitespace-nowrap px-4 py-2">
+                    {student.sourceId ? (
+                      <a
+                        href={`https://pddikti.kemdiktisaintek.go.id/detail-mahasiswa/${encodeURIComponent(
+                          student.sourceId,
+                        )}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Buka detail mahasiswa di PDDIKTI"
+                        className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
+                      >
+                        Lihat
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                    ) : (
+                      <span className="text-slate-400">-</span>
+                    )}
+                  </td>
                 </tr>
               ))}
               {filtered.length === 0 && (
                 <tr>
                   <td
-                    colSpan={4}
+                    colSpan={5}
                     className="px-4 py-8 text-center text-slate-500"
                   >
                     Tidak ada data yang cocok.
