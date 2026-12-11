@@ -21,7 +21,7 @@ export default async function VotingPage() {
   }
 
   const session = await getVoterSession();
-  if (!session) redirect("/login");
+  if (!session) redirect("/login?force=1");
 
   const [voting, voter] = await Promise.all([
     getVotingState(),

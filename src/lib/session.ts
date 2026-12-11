@@ -1,6 +1,5 @@
 import { cookies, headers } from "next/headers";
 import { createHmac, timingSafeEqual } from "crypto";
-import { cache } from "react";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export type VoterSession = {
@@ -75,8 +74,7 @@ export async function createVoterSessionCookie(
   };
 }
 
-async function readVoterSession(): Promise<VoterSession | null> {
-  const secret = getSecret();
+async function readVoterSession(): Promise<VoterSession | null> {  const secret = getSecret();
   if (!secret) return null;
 
   const raw = (await cookies()).get(COOKIE_NAME)?.value;
@@ -122,7 +120,9 @@ async function readVoterSession(): Promise<VoterSession | null> {
   }
 }
 
-export const getVoterSession = cache(readVoterSession);
+export async function getVoterSession(): Promise<VoterSession | null> {
+  return readVoterSession();
+}
 
 export async function setVoterSession(session: VoterSession): Promise<void> {
   const cookie = await createVoterSessionCookie(session);

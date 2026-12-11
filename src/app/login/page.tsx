@@ -24,12 +24,13 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const session = await getVoterSession();
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : "";
+  const forceLogin = params.force === "1";
   const cloudflareEnabled = await getCloudflareEnabled();
   const captchaVerified = cloudflareEnabled
     ? await isCaptchaVerified()
     : true;
 
-  if (session && !error) {
+  if (session && !error && !forceLogin) {
     redirect("/");
   }
 
