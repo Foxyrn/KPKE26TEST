@@ -159,6 +159,86 @@ function parseEntries(parsed: unknown): ImportEntry[] {
   return [...unique.values()];
 }
 
+function parseCsvRows(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+
+    if (inQuotes) {
+      if (char === '"') {
+        if (text[index + 1] === '"') {
+          field += '"';
+          index += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += char;
+      }
+      continue;
+    }
+
+    if (char === '"') {
+      inQuotes = true;
+    } else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === "\n") {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else if (char !== "\r") {
+      field += char;
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  return rows;
+}
+
+function parseCsvEntries(text: string): ImportEntry[] {
+  const rows = parseCsvRows(text.replace(/^\uFEFF/, ""));
+  if (rows.length === 0) return [];
+
+  const header = rows[0].map((cell) => cell.trim().toLowerCase());
+  const nimIndex = header.indexOf("nim");
+  const passwordIndex = header.indexOf("password");
+  const startIndex = nimIndex >= 0 ? 1 : 0;
+  const column = nimIndex >= 0 ? nimIndex : 0;
+
+  const entries: ImportEntry[] = [];
+
+  for (let index = startIndex; index < rows.length; index += 1) {
+    const cells = rows[index];
+    const nim = normalizeNim(cells[column]);
+    if (!nim) continue;
+
+    const password =
+      passwordIndex >= 0 ? cells[passwordIndex]?.trim() : undefined;
+
+    entries.push({
+      nim,
+      password: password && password.length > 0 ? password : undefined,
+    });
+  }
+
+  const unique = new Map<string, ImportEntry>();
+  for (const entry of entries) {
+    unique.set(entry.nim, entry);
+  }
+
+  return [...unique.values()];
+}
+
 async function buildRows(entries: ImportEntry[]): Promise<{
   rows: VoterRow[];
   credentials: Credential[];
@@ -691,20 +771,30 @@ export async function importVoters(formData: FormData) {
 
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return { success: false, message: "Pilih file JSON terlebih dahulu." };
+    return { success: false, message: "Pilih file JSON/CSV terlebih dahulu." };
   }
   if (file.size > 2 * 1024 * 1024) {
-    return { success: false, message: "File JSON maksimal 2 MB." };
+    return { success: false, message: "File maksimal 2 MB." };
   }
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(await file.text());
-  } catch {
-    return { success: false, message: "File JSON tidak valid." };
+  const isCsv =
+    file.name.toLowerCase().endsWith(".csv") ||
+    file.type.includes("csv");
+
+  let entries: ImportEntry[];
+
+  if (isCsv) {
+    entries = parseCsvEntries(await file.text());
+  } else {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      return { success: false, message: "File JSON tidak valid." };
+    }
+    entries = parseEntries(parsed);
   }
 
-  const entries = parseEntries(parsed);
   if (entries.length === 0) {
     return { success: false, message: "Tidak ada NIM valid dalam file." };
   }

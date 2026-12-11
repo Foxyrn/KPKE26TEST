@@ -129,22 +129,20 @@ export default function VoterImportForms() {
           <div className="flex items-center gap-2">
             <Upload className="h-4 w-4 text-slate-500" />
             <h2 className="text-sm font-semibold text-slate-900">
-              Import JSON
+              Import JSON / CSV
             </h2>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            Format: array NIM, mis.{" "}
-            <code className="rounded bg-slate-100 px-1 py-0.5 text-[11px]">
-              {`["261910201072","261910201073"]`}
-            </code>
-            . Nama diambil otomatis dari Database; NIM harus terdaftar di sana.
-            Password opsional; jika kosong digenerate acak 8 karakter.
+            Format: array NIM (JSON) atau CSV dengan kolom NIM, mis. hasil
+            export Database. Nama diambil otomatis dari Database; NIM harus
+            terdaftar di sana. Password opsional; jika kosong digenerate acak 8
+            karakter.
           </p>
           <input
             ref={fileRef}
             type="file"
             name="file"
-            accept="application/json,.json"
+            accept=".json,.csv,application/json,text/csv"
             required
             className="mt-3 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-slate-700"
           />
