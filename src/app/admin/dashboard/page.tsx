@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import LiveRefresh from "@/components/admin/LiveRefresh";
+import StageAuditLog from "@/components/admin/StageAuditLog";
 import StageManager from "@/components/admin/StageManager";
 import { getAdminOverview } from "@/lib/admin-data";
 import { getAdminSession } from "@/lib/admin-session";
@@ -196,7 +197,6 @@ export default async function AdminDashboardPage() {
           configs={stageData.configs}
           candidates={stageData.candidates}
           voters={stageData.voters}
-          auditLogs={stageData.auditLogs}
         />
 
         <div className="grid gap-4 sm:grid-cols-3">
@@ -232,6 +232,8 @@ export default async function AdminDashboardPage() {
             </Link>
           ))}
         </div>
+
+        <StageAuditLog logs={stageData.auditLogs} />
       </div>
     </AdminShell>
   );

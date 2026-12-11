@@ -13,7 +13,6 @@ import {
   startStage,
 } from "@/actions/admin-stages";
 import type {
-  AuditLog,
   CandidateOption,
   StageConfig,
   StageSummary,
@@ -36,25 +35,6 @@ const statusLabels: Record<string, string> = {
   ended: "Selesai",
 };
 
-const actionLabels: Record<string, string> = {
-  "stage.create": "Buat tahap",
-  "stage.config": "Ubah konfigurasi",
-  "stage.start": "Mulai tahap",
-  "stage.resume": "Lanjutkan tahap",
-  "stage.pause": "Jeda tahap",
-  "stage.end": "Akhiri tahap",
-  "stage.delete": "Hapus tahap",
-};
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(date);
-}
-
 const buttonClass =
   "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -63,13 +43,11 @@ export default function StageManager({
   configs,
   candidates,
   voters,
-  auditLogs,
 }: {
   stages: StageSummary[];
   configs: Record<string, StageConfig>;
   candidates: CandidateOption[];
   voters: VoterOption[];
-  auditLogs: AuditLog[];
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -609,25 +587,6 @@ export default function StageManager({
         )}
       </div>
 
-      <div className="mt-5 border-t border-slate-100 pt-3">
-        <p className="text-xs font-semibold text-slate-600">
-          Aktivitas tahap terakhir
-        </p>
-        <ul className="mt-2 space-y-1 text-[11px] text-slate-500">
-          {auditLogs.length === 0 ? (
-            <li>Belum ada aktivitas.</li>
-          ) : (
-            auditLogs.map((log) => (
-              <li key={log.id}>
-                <span className="font-medium text-slate-700">
-                  {actionLabels[log.action] ?? log.action}
-                </span>{" "}
-                · {log.name} · {log.actor} · {formatDate(log.createdAt)}
-              </li>
-            ))
-          )}
-        </ul>
-      </div>
     </section>
   );
 }
