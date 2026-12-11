@@ -263,22 +263,18 @@ export default function StudentDatabase({
                     {student.programStudy}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2">
-                    {student.sourceId ? (
-                      <a
-                        href={`https://pddikti.kemdiktisaintek.go.id/detail-mahasiswa/${encodeURIComponent(
-                          student.sourceId,
-                        )}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        title="Buka detail mahasiswa di PDDIKTI"
-                        className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
-                      >
-                        Lihat
-                        <ExternalLink className="h-3 w-3 shrink-0" />
-                      </a>
-                    ) : (
-                      <span className="text-slate-400">-</span>
-                    )}
+                    <a
+                      href={`https://pddikti.kemdiktisaintek.go.id/search/${encodeURIComponent(
+                        student.name,
+                      )}?`}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`Cari ${student.name} di PDDIKTI`}
+                      className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
+                    >
+                      Cari
+                      <ExternalLink className="h-3 w-3 shrink-0" />
+                    </a>
                   </td>
                 </tr>
               ))}

@@ -394,27 +394,18 @@ export default function VoterCards({
                     <span className="w-[76px] shrink-0 text-[11px] text-slate-500">
                       PDDIKTI
                     </span>
-                    {voter.sourceId ? (
-                      <a
-                        href={`https://pddikti.kemdiktisaintek.go.id/detail-mahasiswa/${encodeURIComponent(
-                          voter.sourceId,
-                        )}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        title="Buka detail mahasiswa di PDDIKTI"
-                        className="flex min-w-0 flex-1 items-center justify-end gap-1 truncate text-xs font-medium text-blue-600 hover:underline"
-                      >
-                        Lihat detail
-                        <ExternalLink className="h-3 w-3 shrink-0" />
-                      </a>
-                    ) : (
-                      <>
-                        <span className="flex-1 text-right text-xs text-slate-400">
-                          -
-                        </span>
-                        <span className="w-5 shrink-0" />
-                      </>
-                    )}
+                    <a
+                      href={`https://pddikti.kemdiktisaintek.go.id/search/${encodeURIComponent(
+                        voter.fullName,
+                      )}?`}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`Cari ${voter.fullName} di PDDIKTI`}
+                      className="flex min-w-0 flex-1 items-center justify-end gap-1 truncate text-xs font-medium text-blue-600 hover:underline"
+                    >
+                      Cari di PDDIKTI
+                      <ExternalLink className="h-3 w-3 shrink-0" />
+                    </a>
                   </div>
                   <Detail
                     label="Hash"

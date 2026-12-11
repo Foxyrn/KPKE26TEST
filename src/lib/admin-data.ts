@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { formatVoterName } from "@/lib/format";
-import { getStudentSourceIdMap } from "@/lib/student-data";
+import { getStudentNameMap } from "@/lib/student-data";
 import { getVotingState, type VotingState } from "@/lib/voting";
 
 type VoterLite = { nim: string; has_voted: boolean };
@@ -51,7 +51,7 @@ export type AdminVoter = {
   isActive: boolean;
   deviceId: string | null;
   telegramChatId: number | string | null;
-  sourceId: string | null;
+  fullName: string;
   createdAt: string | null;
 };
 
@@ -181,7 +181,7 @@ export async function getVotersList(): Promise<AdminVoter[]> {
       .order("nim", { ascending: true });
 
     const voters = (data ?? []) as VoterDbRow[];
-    const sourceIdMap = await getStudentSourceIdMap(
+    const studentNames = await getStudentNameMap(
       voters.map((voter) => voter.nim),
     );
 
@@ -194,7 +194,7 @@ export async function getVotersList(): Promise<AdminVoter[]> {
       isActive: voter.is_active !== false,
       deviceId: voter.device_id,
       telegramChatId: voter.telegram_chat_id,
-      sourceId: sourceIdMap.get(voter.nim) ?? null,
+      fullName: studentNames.get(voter.nim) ?? voter.name,
       createdAt: voter.created_at,
     }));
   } catch {
