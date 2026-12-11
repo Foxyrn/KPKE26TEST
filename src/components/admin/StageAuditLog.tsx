@@ -39,7 +39,11 @@ export default function StageAuditLog({ logs }: { logs: AuditLog[] }) {
           Belum ada aktivitas.
         </p>
       ) : (
-        <ul className="mt-4 divide-y divide-slate-100">
+        <ul
+          className={`mt-4 divide-y divide-slate-100 ${
+            logs.length > 10 ? "max-h-80 overflow-y-auto pr-2" : ""
+          }`}
+        >
           {logs.map((log) => (
             <li
               key={log.id}

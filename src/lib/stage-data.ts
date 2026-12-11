@@ -322,7 +322,7 @@ export async function getStageDashboardData(): Promise<{
       getCandidateOptions(),
       getVoterOptions(),
       getActiveStageResults(),
-      getAuditLogs(10),
+      getAuditLogs(100),
     ]);
 
   const configs = await getStageConfigs(stages.map((stage) => stage.id));
