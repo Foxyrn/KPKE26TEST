@@ -92,6 +92,20 @@ export type CloudflareClientIp = {
   count: number;
 };
 
+export type CloudflareBlockedIp = {
+  id: string;
+  value: string;
+  target: string;
+  notes: string;
+};
+
+type CfAccessRule = {
+  id: string;
+  mode: string;
+  notes?: string;
+  configuration: { target: string; value: string };
+};
+
 export type CloudflareTraffic = {
   since: string;
   until: string;
@@ -128,6 +142,7 @@ export type CloudflareOverview = {
   } | null;
   analytics: CloudflareAnalytics | null;
   traffic: CloudflareTraffic | null;
+  blockedIps: CloudflareBlockedIp[];
   warnings: string[];
 };
 
@@ -579,6 +594,32 @@ async function getTraffic(
     error: recentResult.error,
   };
 }
+async function getAccessRules(
+  auth: Record<string, string>,
+  zoneId: string,
+): Promise<{ data: CloudflareBlockedIp[] | null; error: string | null }> {
+  const result = await apiGet<CfAccessRule[]>(
+    `/zones/${zoneId}/firewall/access_rules/rules?per_page=100`,
+    auth,
+  );
+
+  if (!result.data) {
+    return { data: null, error: result.error };
+  }
+
+  return {
+    data: result.data
+      .filter((rule) => rule.mode === "block")
+      .map((rule) => ({
+        id: rule.id,
+        value: rule.configuration.value,
+        target: rule.configuration.target,
+        notes: rule.notes ?? "",
+      })),
+    error: null,
+  };
+}
+
 async function fetchOverview(): Promise<CloudflareOverview> {
   const fetchedAt = new Date().toISOString();
   const { token, email, key, zoneId } = getConfig();
@@ -592,6 +633,7 @@ async function fetchOverview(): Promise<CloudflareOverview> {
       zone: null,
       analytics: null,
       traffic: null,
+      blockedIps: [],
       warnings: [],
     };
   }
@@ -605,14 +647,16 @@ async function fetchOverview(): Promise<CloudflareOverview> {
       zone: null,
       analytics: null,
       traffic: null,
+      blockedIps: [],
       warnings: [],
     };
   }
 
   const zone = zoneResult.data;
-  const [analyticsResult, trafficResult] = await Promise.all([
+  const [analyticsResult, trafficResult, rulesResult] = await Promise.all([
     getAnalytics(auth, zoneId),
     getTraffic(auth, zoneId),
+    getAccessRules(auth, zoneId),
   ]);
   const warnings: string[] = [];
 
@@ -621,6 +665,9 @@ async function fetchOverview(): Promise<CloudflareOverview> {
   }
   if (trafficResult.error) {
     warnings.push(`HTTP requests: ${trafficResult.error}`);
+  }
+  if (rulesResult.error) {
+    warnings.push(`IP access rules: ${rulesResult.error}`);
   }
 
   return {
@@ -644,6 +691,7 @@ async function fetchOverview(): Promise<CloudflareOverview> {
     },
     analytics: analyticsResult.data,
     traffic: trafficResult.data,
+    blockedIps: rulesResult.data ?? [],
     warnings,
   };
 }
@@ -662,7 +710,14 @@ async function loadCloudflareCache(): Promise<void> {
       data?: CloudflareOverview;
     } | null;
     if (parsed?.data && typeof parsed.at === "number") {
-      cache = { at: parsed.at, data: parsed.data };
+      if (!Array.isArray(parsed.data.blockedIps)) {
+        cache = null;
+        return;
+      }
+      cache = {
+        at: parsed.at,
+        data: parsed.data,
+      };
     }
   } catch {
     // belum ada cache
@@ -676,6 +731,39 @@ async function persistCloudflareCache(): Promise<void> {
   } catch {
     // cache file tidak wajib; abaikan jika FS read-only
   }
+}
+
+export async function markIpBlockedInCache(
+  rule: CloudflareBlockedIp,
+): Promise<void> {
+  await loadCloudflareCache();
+  if (!cache) return;
+
+  cache = {
+    at: cache.at,
+    data: {
+      ...cache.data,
+      blockedIps: [
+        ...cache.data.blockedIps.filter((item) => item.value !== rule.value),
+        rule,
+      ],
+    },
+  };
+  await persistCloudflareCache();
+}
+
+export async function markIpUnblockedInCache(ip: string): Promise<void> {
+  await loadCloudflareCache();
+  if (!cache) return;
+
+  cache = {
+    at: cache.at,
+    data: {
+      ...cache.data,
+      blockedIps: cache.data.blockedIps.filter((item) => item.value !== ip),
+    },
+  };
+  await persistCloudflareCache();
 }
 
 export async function getCloudflareOverview(): Promise<CloudflareOverview> {

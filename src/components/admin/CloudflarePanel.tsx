@@ -112,6 +112,9 @@ export default async function CloudflarePanel({
 
   const zone = cf.zone;
   const analytics = cf.analytics;
+  const blockedValues = new Set(
+    (cf.blockedIps ?? []).map((rule) => rule.value),
+  );
 
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -308,6 +311,35 @@ export default async function CloudflarePanel({
         </div>
       )}
 
+      {cf.blockedIps.length > 0 && (
+        <div className="border-t border-slate-100 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              IP diblokir
+            </h3>
+            <span className="text-[10px] text-slate-400">
+              {cf.blockedIps.length} aturan aktif di Cloudflare
+            </span>
+          </div>
+          <div className="mt-3 space-y-2">
+            {cf.blockedIps.map((rule) => (
+              <div key={rule.id} className="flex items-center gap-3">
+                <span
+                  className="flex-1 truncate font-mono text-[11px] text-slate-700"
+                  title={rule.value}
+                >
+                  {rule.value}
+                </span>
+                <span className="shrink-0 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-600">
+                  Diblokir
+                </span>
+                <BlockIpButton ip={rule.value} blocked />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {cf.traffic && cf.traffic.clientIps.length > 0 && (
         <div className="border-t border-slate-100 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -324,6 +356,7 @@ export default async function CloudflarePanel({
                 1,
                 ...cf.traffic!.clientIps.map((entry) => entry.count),
               );
+              const isBlocked = blockedValues.has(item.ip);
               return (
                 <div key={item.ip} className="flex items-center gap-3">
                   <span
@@ -343,7 +376,12 @@ export default async function CloudflarePanel({
                   <span className="w-10 shrink-0 text-right text-[11px] text-slate-500">
                     {formatNumber(item.count)}
                   </span>
-                  <BlockIpButton ip={item.ip} />
+                  {isBlocked && (
+                    <span className="shrink-0 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-600">
+                      Diblokir
+                    </span>
+                  )}
+                  <BlockIpButton ip={item.ip} blocked={isBlocked} />
                 </div>
               );
             })}
