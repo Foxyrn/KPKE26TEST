@@ -262,6 +262,31 @@ async function buildBulkRows(entries: ImportEntry[]): Promise<{
   return { rows, credentials, missing };
 }
 
+async function insertVotersBulk(
+  rows: { nim: string; name: string; password: string }[],
+): Promise<number> {
+  const admin = getSupabaseAdmin();
+  const batchSize = 25;
+  let inserted = 0;
+
+  for (let index = 0; index < rows.length; index += batchSize) {
+    const batch = rows.slice(index, index + batchSize);
+    const { data, error } = await admin.rpc("create_voters_bulk", {
+      p_rows: batch,
+    });
+
+    if (error) {
+      throw new Error(
+        `${error.message} (${inserted}/${rows.length} data tersimpan)`,
+      );
+    }
+
+    inserted += typeof data === "number" ? data : batch.length;
+  }
+
+  return inserted;
+}
+
 async function findExistingNims(nims: string[]): Promise<Set<string>> {
   const admin = getSupabaseAdmin();
   const existing = new Set<string>();
@@ -762,16 +787,19 @@ export async function loadVotersBackup(payload: string) {
   }
 
   if (missingHashNims.length > 0) {
-    const { error } = await admin.rpc("hash_voter_passwords", {
-      p_nims: missingHashNims,
-    });
+    for (let index = 0; index < missingHashNims.length; index += 25) {
+      const batch = missingHashNims.slice(index, index + 25);
+      const { error } = await admin.rpc("hash_voter_passwords", {
+        p_nims: batch,
+      });
 
-    if (error) {
-      return {
-        success: false,
-        message: `Gagal meng-hash password: ${error.message}`,
-        credentials,
-      };
+      if (error) {
+        return {
+          success: false,
+          message: `Gagal meng-hash password: ${error.message}`,
+          credentials,
+        };
+      }
     }
   }
 
@@ -848,18 +876,7 @@ export async function importVoters(formData: FormData) {
       };
     }
 
-    const admin = getSupabaseAdmin();
-    const { data: inserted, error } = await admin.rpc(
-      "create_voters_bulk",
-      { p_rows: rows },
-    );
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    const insertedCount =
-      typeof inserted === "number" ? inserted : rows.length;
+    const insertedCount = await insertVotersBulk(rows);
 
     revalidatePath("/admin/voters");
     revalidatePath("/admin/dashboard");
@@ -939,18 +956,7 @@ export async function importAllStudents() {
       };
     });
 
-    const admin = getSupabaseAdmin();
-    const { data: inserted, error } = await admin.rpc(
-      "create_voters_bulk",
-      { p_rows: rows },
-    );
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    const insertedCount =
-      typeof inserted === "number" ? inserted : rows.length;
+    const insertedCount = await insertVotersBulk(rows);
 
     revalidatePath("/admin/voters");
     revalidatePath("/admin/dashboard");
