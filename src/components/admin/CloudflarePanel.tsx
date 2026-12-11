@@ -57,6 +57,11 @@ function formatJakarta(value: string): string {
   }).format(date);
 }
 
+function formatDuration(ms: number): string {
+  if (ms >= 1000) return `${(ms / 1000).toFixed(ms >= 10000 ? 0 : 1)} s`;
+  return `${Math.round(ms)} ms`;
+}
+
 function statusClass(status: number): string {
   if (status >= 500) return "bg-red-50 text-red-700";
   if (status >= 400) return "bg-amber-50 text-amber-700";
@@ -192,6 +197,105 @@ export default async function CloudflarePanel() {
           </p>
         </div>
       </div>
+
+      {cf.traffic && (
+        <div className="grid gap-5 border-t border-slate-100 p-5 lg:grid-cols-3">
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Origin response time
+            </h3>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-2 text-center">
+                <p className="text-[10px] text-slate-500">p50</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">
+                  {cf.traffic.performance
+                    ? formatDuration(cf.traffic.performance.p50)
+                    : "-"}
+                </p>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-2 text-center">
+                <p className="text-[10px] text-slate-500">p95</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">
+                  {cf.traffic.performance
+                    ? formatDuration(cf.traffic.performance.p95)
+                    : "-"}
+                </p>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-2 text-center">
+                <p className="text-[10px] text-slate-500">p99</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">
+                  {cf.traffic.performance
+                    ? formatDuration(cf.traffic.performance.p99)
+                    : "-"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Requests by HTTP protocol
+            </h3>
+            <div className="mt-3 space-y-2">
+              {cf.traffic.protocols.map((item) => {
+                const total = cf.traffic!.protocols.reduce(
+                  (sum, entry) => sum + entry.count,
+                  0,
+                );
+                const percent = total > 0 ? (item.count / total) * 100 : 0;
+                return (
+                  <div key={item.protocol}>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-mono text-slate-600">
+                        {item.protocol}
+                      </span>
+                      <span className="text-slate-500">
+                        {formatNumber(item.count)}
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-1.5 rounded-full bg-sky-500"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+              {cf.traffic.protocols.length === 0 && (
+                <p className="text-xs text-slate-500">Belum ada data.</p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Top paths by data transfer
+            </h3>
+            <div className="mt-3 space-y-1.5">
+              {cf.traffic.topPaths.map((item) => (
+                <div
+                  key={item.path}
+                  className="flex items-center justify-between gap-2 text-[11px]"
+                >
+                  <span
+                    className="truncate font-mono text-slate-600"
+                    title={item.path}
+                  >
+                    {item.path}
+                  </span>
+                  <span className="shrink-0 text-slate-500">
+                    {formatBytes(item.bytes)}
+                  </span>
+                </div>
+              ))}
+              {cf.traffic.topPaths.length === 0 && (
+                <p className="text-xs text-slate-500">Belum ada data.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="border-t border-slate-100 p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

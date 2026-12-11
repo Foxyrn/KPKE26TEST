@@ -88,6 +88,9 @@ export type CloudflareTraffic = {
   mitigated: number;
   servedByCloudflare: number;
   servedByOrigin: number;
+  performance: { p50: number; p95: number; p99: number } | null;
+  protocols: { protocol: string; count: number }[];
+  topPaths: { path: string; requests: number; bytes: number }[];
   points: CloudflareTrafficPoint[];
   recent: CloudflareRecentRequest[];
 };
@@ -343,7 +346,40 @@ async function getTraffic(
     }
   }`;
 
-  const [outcomesResult, recentResult] = await Promise.all([
+  const statsQuery = `query($zone: String!, $since: Time!, $until: Time!) {
+    viewer {
+      zones(filter: { zoneTag: $zone }) {
+        performance: httpRequestsAdaptiveGroups(
+          limit: 1
+          filter: { datetime_geq: $since, datetime_leq: $until }
+        ) {
+          quantiles {
+            originResponseDurationMsP50
+            originResponseDurationMsP95
+            originResponseDurationMsP99
+          }
+        }
+        protocols: httpRequestsAdaptiveGroups(
+          limit: 20
+          filter: { datetime_geq: $since, datetime_leq: $until }
+        ) {
+          count
+          dimensions { clientRequestHTTPProtocol }
+        }
+        topPaths: httpRequestsAdaptiveGroups(
+          limit: 8
+          filter: { datetime_geq: $since, datetime_leq: $until }
+          orderBy: [sum_edgeResponseBytes_DESC]
+        ) {
+          count
+          sum { edgeResponseBytes }
+          dimensions { clientRequestPath }
+        }
+      }
+    }
+  }`;
+
+  const [outcomesResult, recentResult, statsResult] = await Promise.all([
     cfGraphQL<{
       viewer?: {
         zones?: { httpRequestsAdaptiveGroups?: CfTrafficGroup[] }[];
@@ -354,6 +390,28 @@ async function getTraffic(
         zones?: { httpRequestsAdaptiveGroups?: CfRecentGroup[] }[];
       };
     }>(auth, recentQuery, { zone: zoneId, since, until }),
+    cfGraphQL<{
+      viewer?: {
+        zones?: {
+          performance?: {
+            quantiles?: {
+              originResponseDurationMsP50: number;
+              originResponseDurationMsP95: number;
+              originResponseDurationMsP99: number;
+            };
+          }[];
+          protocols?: {
+            count: number;
+            dimensions: { clientRequestHTTPProtocol: string };
+          }[];
+          topPaths?: {
+            count: number;
+            sum: { edgeResponseBytes: number };
+            dimensions: { clientRequestPath: string };
+          }[];
+        }[];
+      };
+    }>(auth, statsQuery, { zone: zoneId, since, until }),
   ]);
 
   if (!outcomesResult.data) {
@@ -436,6 +494,29 @@ async function getTraffic(
     count: group.count ?? 0,
   }));
 
+  const stats = statsResult.data?.viewer?.zones?.[0];
+  const quantiles = stats?.performance?.[0]?.quantiles;
+  const performance = quantiles
+    ? {
+        p50: quantiles.originResponseDurationMsP50,
+        p95: quantiles.originResponseDurationMsP95,
+        p99: quantiles.originResponseDurationMsP99,
+      }
+    : null;
+  const protocols = (stats?.protocols ?? [])
+    .map((group) => ({
+      protocol: group.dimensions.clientRequestHTTPProtocol || "Unknown",
+      count: group.count ?? 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+  const topPaths = (stats?.topPaths ?? [])
+    .map((group) => ({
+      path: group.dimensions.clientRequestPath || "/",
+      requests: group.count ?? 0,
+      bytes: group.sum?.edgeResponseBytes ?? 0,
+    }))
+    .sort((a, b) => b.bytes - a.bytes);
+
   return {
     data: {
       since,
@@ -444,6 +525,9 @@ async function getTraffic(
       mitigated,
       servedByCloudflare,
       servedByOrigin,
+      performance,
+      protocols,
+      topPaths,
       points,
       recent,
     },
