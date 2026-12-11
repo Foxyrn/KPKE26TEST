@@ -1135,20 +1135,9 @@ export async function prepareImportFromFile(formData: FormData) {
   }
 }
 
-export async function importVoterBatch(
+async function importBatchCore(
   entries: { nim: string; password?: string }[],
 ) {
-  if (!(await getAdminSession())) {
-    return {
-      success: false,
-      message: "Sesi admin tidak valid.",
-      inserted: 0,
-      skipped: 0,
-      credentials: [] as Credential[],
-      missing: [] as string[],
-    };
-  }
-
   const batch = entries.slice(0, 25);
   if (batch.length === 0) {
     return {
@@ -1240,5 +1229,374 @@ export async function importVoterBatch(
       credentials: [] as Credential[],
       missing: [] as string[],
     };
+  }
+}
+
+export async function importVoterBatch(
+  entries: { nim: string; password?: string }[],
+) {
+  if (!(await getAdminSession())) {
+    return {
+      success: false,
+      message: "Sesi admin tidak valid.",
+      inserted: 0,
+      skipped: 0,
+      credentials: [] as Credential[],
+      missing: [] as string[],
+    };
+  }
+
+  return importBatchCore(entries);
+}
+
+type ImportJobRow = {
+  id: string;
+  status: string;
+  total: number;
+  processed: number;
+  inserted: number;
+  skipped: number;
+  existing: number;
+  missing: unknown;
+  message: string | null;
+  credentials: unknown;
+  created_at: string;
+  updated_at: string;
+};
+
+function mapImportJob(row: ImportJobRow) {
+  return {
+    id: row.id,
+    status: row.status as "running" | "done" | "error",
+    total: row.total,
+    processed: row.processed,
+    inserted: row.inserted,
+    skipped: row.skipped,
+    existing: row.existing,
+    missing: Array.isArray(row.missing) ? (row.missing as string[]) : [],
+    message: row.message,
+    credentials: Array.isArray(row.credentials)
+      ? (row.credentials as Credential[])
+      : [],
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+const activeJobs = new Set<string>();
+
+async function runImportJob(jobId: string) {
+  if (activeJobs.has(jobId)) return;
+  activeJobs.add(jobId);
+
+  const admin = getSupabaseAdmin();
+
+  try {
+    const { data } = await admin
+      .from("voter_import_jobs")
+      .select("*")
+      .eq("id", jobId)
+      .maybeSingle();
+
+    if (!data || data.status !== "running") {
+      return;
+    }
+
+    const row = data as ImportJobRow & {
+      entries?: unknown;
+    };
+    const entries = Array.isArray(row.entries)
+      ? (row.entries as { nim: string; password?: string }[])
+      : [];
+    const missing = Array.isArray(row.missing)
+      ? (row.missing as string[])
+      : [];
+
+    let processed = row.processed;
+    let inserted = row.inserted;
+    let skipped = row.skipped;
+    let credentials = Array.isArray(row.credentials)
+      ? (row.credentials as Credential[])
+      : [];
+
+    while (processed < entries.length) {
+      const chunk = entries.slice(processed, processed + 10);
+      const result = await importBatchCore(chunk);
+
+      if (!result.success) {
+        const end = Math.min(processed + chunk.length, entries.length);
+        await admin
+          .from("voter_import_jobs")
+          .update({
+            status: "error",
+            processed,
+            inserted,
+            skipped,
+            credentials,
+            message: `Gagal di data ${processed + 1}-${end}: ${result.message}`,
+            updated_at: new Date().toISOString(),
+            entries: [],
+          })
+          .eq("id", jobId);
+        return;
+      }
+
+      processed += chunk.length;
+      inserted += result.inserted;
+      skipped += result.skipped;
+      credentials = credentials.concat(result.credentials);
+
+      await admin
+        .from("voter_import_jobs")
+        .update({
+          processed,
+          inserted,
+          skipped,
+          credentials,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", jobId);
+    }
+
+    const parts = [`${entries.length} NIM diproses.`];
+    if (row.existing > 0) {
+      parts.push(`${row.existing} NIM sudah ada dilewati.`);
+    }
+    if (missing.length > 0) {
+      parts.push(`${missing.length} NIM tidak ada di Database.`);
+    }
+
+    await admin
+      .from("voter_import_jobs")
+      .update({
+        status: "done",
+        processed,
+        inserted,
+        skipped,
+        credentials,
+        message: parts.join(" "),
+        updated_at: new Date().toISOString(),
+        entries: [],
+      })
+      .eq("id", jobId);
+  } catch (error) {
+    await admin
+      .from("voter_import_jobs")
+      .update({
+        status: "error",
+        message:
+          error instanceof Error ? error.message : "Gagal import pemilih.",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", jobId);
+  } finally {
+    activeJobs.delete(jobId);
+  }
+}
+
+async function createImportJob(
+  entries: { nim: string; password?: string }[],
+  existing: number,
+  missing: string[],
+): Promise<string> {
+  const admin = getSupabaseAdmin();
+
+  await admin
+    .from("voter_import_jobs")
+    .delete()
+    .lt(
+      "created_at",
+      new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+    );
+
+  const { data, error } = await admin
+    .from("voter_import_jobs")
+    .insert({
+      status: "running",
+      total: entries.length,
+      existing,
+      missing,
+      entries,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message ?? "Gagal membuat job import.");
+  }
+
+  const jobId = data.id as string;
+  setTimeout(() => {
+    void runImportJob(jobId).catch(() => {});
+  }, 0);
+
+  return jobId;
+}
+
+export async function startDatabaseImportJob() {
+  if (!(await getAdminSession())) {
+    return {
+      success: false,
+      message: "Sesi admin tidak valid.",
+      jobId: null,
+      total: 0,
+    };
+  }
+
+  const prepared = await prepareImportFromDatabase();
+  if (!prepared.success) {
+    return {
+      success: false,
+      message: prepared.message,
+      jobId: null,
+      total: 0,
+    };
+  }
+  if (prepared.entries.length === 0) {
+    return {
+      success: true,
+      message: prepared.message,
+      jobId: null,
+      total: 0,
+    };
+  }
+
+  try {
+    const jobId = await createImportJob(prepared.entries, prepared.existing, []);
+    return {
+      success: true,
+      message: `Import ${prepared.entries.length} NIM dimulai di background.`,
+      jobId,
+      total: prepared.entries.length,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Gagal memulai import.",
+      jobId: null,
+      total: 0,
+    };
+  }
+}
+
+export async function startFileImportJob(formData: FormData) {
+  if (!(await getAdminSession())) {
+    return {
+      success: false,
+      message: "Sesi admin tidak valid.",
+      jobId: null,
+      total: 0,
+    };
+  }
+
+  const prepared = await prepareImportFromFile(formData);
+  if (!prepared.success) {
+    return {
+      success: false,
+      message: prepared.message,
+      jobId: null,
+      total: 0,
+    };
+  }
+  if (prepared.entries.length === 0) {
+    return {
+      success: true,
+      message: prepared.message,
+      jobId: null,
+      total: 0,
+    };
+  }
+
+  try {
+    const jobId = await createImportJob(
+      prepared.entries,
+      prepared.existing,
+      prepared.missing,
+    );
+    return {
+      success: true,
+      message: `Import ${prepared.entries.length} NIM dimulai di background.`,
+      jobId,
+      total: prepared.entries.length,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Gagal memulai import.",
+      jobId: null,
+      total: 0,
+    };
+  }
+}
+
+async function getImportJobRow(jobId: string): Promise<ImportJobRow | null> {
+  const admin = getSupabaseAdmin();
+  const { data } = await admin
+    .from("voter_import_jobs")
+    .select("*")
+    .eq("id", jobId)
+    .maybeSingle();
+
+  return (data as ImportJobRow | null) ?? null;
+}
+
+async function refreshStaleJob(row: ImportJobRow): Promise<ImportJobRow> {
+  if (
+    row.status === "running" &&
+    Date.now() - new Date(row.updated_at).getTime() > 60_000
+  ) {
+    const admin = getSupabaseAdmin();
+    const message = "Import terhenti (server restart). Silakan ulangi.";
+    await admin
+      .from("voter_import_jobs")
+      .update({
+        status: "error",
+        message,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", row.id);
+
+    return { ...row, status: "error", message };
+  }
+
+  return row;
+}
+
+export async function getImportJobStatus(jobId: string) {
+  if (!(await getAdminSession())) return null;
+
+  try {
+    const row = await getImportJobRow(jobId);
+    if (!row) return null;
+    return mapImportJob(await refreshStaleJob(row));
+  } catch {
+    return null;
+  }
+}
+
+export async function getLatestImportJob() {
+  if (!(await getAdminSession())) return null;
+
+  try {
+    const admin = getSupabaseAdmin();
+    const { data } = await admin
+      .from("voter_import_jobs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!data) return null;
+
+    const row = data as ImportJobRow;
+    if (Date.now() - new Date(row.created_at).getTime() > 24 * 60 * 60 * 1000) {
+      return null;
+    }
+
+    return mapImportJob(await refreshStaleJob(row));
+  } catch {
+    return null;
   }
 }

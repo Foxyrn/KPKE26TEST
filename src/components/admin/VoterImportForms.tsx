@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Database,
@@ -11,17 +11,29 @@ import {
 } from "lucide-react";
 import {
   addVoter,
-  importVoterBatch,
-  prepareImportFromDatabase,
-  prepareImportFromFile,
+  getImportJobStatus,
+  getLatestImportJob,
+  startDatabaseImportJob,
+  startFileImportJob,
 } from "@/actions/admin-voters";
 
 type Message = { type: "success" | "error"; text: string } | null;
 type Credential = { nim: string; name?: string; password: string };
-type ImportEntry = { nim: string; password?: string };
+type ImportJob = {
+  id: string;
+  status: "running" | "done" | "error";
+  total: number;
+  processed: number;
+  inserted: number;
+  skipped: number;
+  existing: number;
+  missing: string[];
+  message: string | null;
+  credentials: Credential[];
+  createdAt: string;
+  updatedAt: string;
+};
 type Progress = { current: number; total: number } | null;
-
-const BATCH_SIZE = 10;
 
 const inputClass =
   "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100";
@@ -30,6 +42,9 @@ export default function VoterImportForms() {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const nimRef = useRef<HTMLInputElement>(null);
+  const pollRef = useRef<number | null>(null);
+  const autoDownloadJobRef = useRef<string | null>(null);
+
   const [adding, setAdding] = useState(false);
   const [addMessage, setAddMessage] = useState<Message>(null);
   const [processing, setProcessing] = useState(false);
@@ -37,7 +52,7 @@ export default function VoterImportForms() {
   const [importMessage, setImportMessage] = useState<Message>(null);
   const [credentials, setCredentials] = useState<Credential[]>([]);
 
-  const downloadCredentials = (list: Credential[]) => {
+  const downloadCredentials = useCallback((list: Credential[]) => {
     const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
     const header = ["NIM", "Nama", "Password"];
     const lines = [
@@ -60,57 +75,85 @@ export default function VoterImportForms() {
       .replace(/[:T]/g, "-")}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-  };
+  }, []);
 
-  const runImport = async (
-    entries: ImportEntry[],
-    existing: number,
-    missing: string[],
-  ) => {
-    setProgress({ current: 0, total: entries.length });
-    setImportMessage(null);
-    setCredentials([]);
+  const stopPolling = useCallback(() => {
+    if (pollRef.current !== null) {
+      window.clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }, []);
 
-    const collected: Credential[] = [];
-    let processed = 0;
+  const applyJob = useCallback(
+    (job: ImportJob) => {
+      setProgress({ current: job.processed, total: job.total });
+      setCredentials(job.credentials ?? []);
+      setImportMessage(
+        job.message
+          ? {
+              type: job.status === "error" ? "error" : "success",
+              text: job.message,
+            }
+          : null,
+      );
 
-    for (let index = 0; index < entries.length; index += BATCH_SIZE) {
-      const chunk = entries.slice(index, index + BATCH_SIZE);
-      const result = await importVoterBatch(chunk);
-
-      if (!result.success) {
-        const end = Math.min(processed + chunk.length, entries.length);
-        setImportMessage({
-          type: "error",
-          text: `Gagal di data ${processed + 1}-${end}: ${result.message}`,
-        });
-        setProcessing(false);
-        setCredentials(collected);
-        if (collected.length > 0) downloadCredentials(collected);
+      if (job.status === "running") {
+        setProcessing(true);
         return;
       }
 
-      collected.push(...result.credentials);
-      processed += chunk.length;
-      setProgress({ current: processed, total: entries.length });
-    }
+      setProcessing(false);
 
-    setCredentials(collected);
-    setProcessing(false);
+      if (
+        job.status === "done" &&
+        autoDownloadJobRef.current === job.id &&
+        job.credentials.length > 0
+      ) {
+        autoDownloadJobRef.current = null;
+        downloadCredentials(job.credentials);
+      }
+    },
+    [downloadCredentials],
+  );
 
-    const parts = [`${entries.length} NIM diproses.`];
-    if (existing > 0) {
-      parts.push(`${existing} NIM sudah ada dilewati.`);
-    }
-    if (missing.length > 0) {
-      parts.push(`${missing.length} NIM tidak ada di Database.`);
-    }
+  const startPolling = useCallback(
+    (jobId: string) => {
+      stopPolling();
 
-    setImportMessage({ type: "success", text: parts.join(" ") });
-    if (collected.length > 0) downloadCredentials(collected);
-    if (fileRef.current) fileRef.current.value = "";
-    router.refresh();
-  };
+      const tick = async () => {
+        const job = await getImportJobStatus(jobId);
+        if (!job) return;
+        applyJob(job);
+        if (job.status !== "running") {
+          stopPolling();
+        }
+      };
+
+      pollRef.current = window.setInterval(tick, 1500);
+      void tick();
+    },
+    [applyJob, stopPolling],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      const job = await getLatestImportJob();
+      if (cancelled || !job) return;
+      applyJob(job);
+      if (job.status === "running") {
+        startPolling(job.id);
+      }
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+      stopPolling();
+    };
+  }, [applyJob, startPolling, stopPolling]);
 
   const handleImport = async (formData: FormData) => {
     setProcessing(true);
@@ -118,23 +161,20 @@ export default function VoterImportForms() {
     setImportMessage(null);
     setCredentials([]);
 
-    const prepared = await prepareImportFromFile(formData);
-    if (!prepared.success) {
-      setImportMessage({ type: "error", text: prepared.message });
-      setProcessing(false);
-      return;
-    }
-    if (prepared.entries.length === 0) {
-      setImportMessage({ type: "success", text: prepared.message });
+    const result = await startFileImportJob(formData);
+    if (!result.success || !result.jobId) {
+      setImportMessage({
+        type: result.success ? "success" : "error",
+        text: result.message,
+      });
       setProcessing(false);
       return;
     }
 
-    await runImport(
-      prepared.entries,
-      prepared.existing,
-      prepared.missing,
-    );
+    autoDownloadJobRef.current = result.jobId;
+    setProgress({ current: 0, total: result.total });
+    startPolling(result.jobId);
+    if (fileRef.current) fileRef.current.value = "";
   };
 
   const handleImportAll = async () => {
@@ -149,19 +189,19 @@ export default function VoterImportForms() {
     setImportMessage(null);
     setCredentials([]);
 
-    const prepared = await prepareImportFromDatabase();
-    if (!prepared.success) {
-      setImportMessage({ type: "error", text: prepared.message });
-      setProcessing(false);
-      return;
-    }
-    if (prepared.entries.length === 0) {
-      setImportMessage({ type: "success", text: prepared.message });
+    const result = await startDatabaseImportJob();
+    if (!result.success || !result.jobId) {
+      setImportMessage({
+        type: result.success ? "success" : "error",
+        text: result.message,
+      });
       setProcessing(false);
       return;
     }
 
-    await runImport(prepared.entries, prepared.existing, []);
+    autoDownloadJobRef.current = result.jobId;
+    setProgress({ current: 0, total: result.total });
+    startPolling(result.jobId);
   };
 
   const handleAdd = async (formData: FormData) => {
@@ -272,7 +312,9 @@ export default function VoterImportForms() {
             <div>
               <div className="flex items-center justify-between text-xs text-slate-600">
                 <span>
-                  {processing ? "Memproses import..." : "Import selesai"}
+                  {processing
+                    ? "Import berjalan di background. Anda boleh pindah halaman."
+                    : "Import selesai"}
                 </span>
                 <span>
                   {progress.current}/{progress.total} data
@@ -336,7 +378,8 @@ export default function VoterImportForms() {
         </div>
         <p className="mt-1 text-xs leading-relaxed text-slate-500">
           Tambahkan semua mahasiswa yang ada di Database sebagai pemilih. Nama
-          diambil otomatis; password digenerate acak 8 karakter.
+          diambil otomatis; password digenerate acak 8 karakter. Proses berjalan
+          di background, jadi aman jika Anda pindah halaman.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
