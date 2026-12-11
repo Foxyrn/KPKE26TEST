@@ -35,6 +35,15 @@ const statusLabels: Record<string, string> = {
   ended: "Selesai",
 };
 
+function formatDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(date);
+}
+
 const buttonClass =
   "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-60";
 
