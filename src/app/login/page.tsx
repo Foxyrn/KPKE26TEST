@@ -14,6 +14,8 @@ type LoginPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const pageStatus = await getPageStatus("login");
   if (pageStatus === "hidden") notFound();

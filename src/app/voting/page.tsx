@@ -13,6 +13,8 @@ export const metadata = {
   title: "Bilik Suara",
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function VotingPage() {
   const pageStatus = await getPageStatus("voting");
   if (pageStatus === "hidden") notFound();

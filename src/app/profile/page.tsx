@@ -12,6 +12,8 @@ export const metadata = {
   title: "Profil",
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function ProfilePage() {
   const pageStatus = await getPageStatus("profile");
   if (pageStatus === "hidden") notFound();

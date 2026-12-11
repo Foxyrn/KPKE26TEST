@@ -17,6 +17,8 @@ import { getVoterSession } from "@/lib/session";
 import { getPageStatus } from "@/lib/settings";
 import { getVoterState, getVotingState } from "@/lib/voting";
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const pageStatus = await getPageStatus("landing");
   if (pageStatus === "hidden") notFound();
