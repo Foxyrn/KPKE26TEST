@@ -10,9 +10,11 @@ import {
 } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import LiveRefresh from "@/components/admin/LiveRefresh";
+import StageManager from "@/components/admin/StageManager";
 import { getAdminOverview } from "@/lib/admin-data";
 import { getAdminSession } from "@/lib/admin-session";
 import { formatSchedule } from "@/lib/format";
+import { getStageDashboardData } from "@/lib/stage-data";
 
 export const metadata = {
   title: "Dashboard Admin",
@@ -23,31 +25,46 @@ export default async function AdminDashboardPage() {
     redirect("/admin/login");
   }
 
-  const data = await getAdminOverview();
+  const [data, stageData] = await Promise.all([
+    getAdminOverview(),
+    getStageDashboardData(),
+  ]);
+  const activeResults = stageData.activeResults;
   const isOpen = data.voting.status === "open";
-  const leading = [...data.candidates].sort(
+  const activeStageName = activeResults?.stage.name ?? "";
+  const totalVoters = activeResults?.eligibleVoters ?? data.totalVoters;
+  const totalVoted = activeResults?.votedVoters ?? data.totalVoted;
+  const totalNotVoted = Math.max(0, totalVoters - totalVoted);
+  const participation =
+    totalVoters > 0
+      ? `${((totalVoted / totalVoters) * 100).toFixed(1)}%`
+      : "0%";
+  const displayCandidates =
+    activeResults?.candidates ?? data.candidates;
+  const totalVotes = activeResults?.totalVotes ?? data.totalVotes;
+  const leading = [...displayCandidates].sort(
     (a, b) => b.voteCount - a.voteCount,
   )[0];
 
   const stats = [
     {
       label: "Total Pemilih",
-      value: data.totalVoters,
+      value: totalVoters,
       icon: Users,
     },
     {
       label: "Sudah Memilih",
-      value: data.totalVoted,
+      value: totalVoted,
       icon: CheckCircle2,
     },
     {
       label: "Belum Memilih",
-      value: data.totalNotVoted,
+      value: totalNotVoted,
       icon: Clock,
     },
     {
       label: "Partisipasi",
-      value: data.participation,
+      value: participation,
       icon: BarChart3,
     },
   ];
@@ -88,20 +105,25 @@ export default async function AdminDashboardPage() {
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-900">
-                Status Voting
+                Tahap Aktif
               </h2>
               <span
                 className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                   isOpen
                     ? "bg-emerald-50 text-emerald-700"
-                    : "bg-red-50 text-red-700"
+                    : "bg-slate-100 text-slate-600"
                 }`}
               >
-                {isOpen ? "Dibuka" : "Ditutup"}
+                {isOpen ? "Aktif" : "Tidak Ada"}
               </span>
             </div>
 
             <p className="mt-3 text-sm text-slate-600">
+              {activeStageName
+                ? `Tahap: ${activeStageName}`
+                : "Belum ada tahap yang diaktifkan."}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
               {data.voting.start && data.voting.end
                 ? `${formatSchedule(data.voting.start)} – ${formatSchedule(
                     data.voting.end,
@@ -111,14 +133,14 @@ export default async function AdminDashboardPage() {
 
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                Perolehan suara sah
+                Perolehan suara sah tahap aktif
               </p>
               <p className="mt-1 text-2xl font-semibold text-slate-900">
-                {data.totalVotes}
+                {totalVotes}
               </p>
             </div>
 
-            {leading && data.totalVotes > 0 && (
+            {leading && totalVotes > 0 && (
               <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
                 <TrendingUp className="h-4 w-4 shrink-0 text-amber-600" />
                 <span className="text-slate-600">Sementara memimpin:</span>
@@ -131,18 +153,18 @@ export default async function AdminDashboardPage() {
 
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="text-sm font-semibold text-slate-900">
-              Perolehan Suara
+              Perolehan Suara Tahap Aktif
             </h2>
-            {data.candidates.length === 0 ? (
+            {displayCandidates.length === 0 ? (
               <p className="mt-4 text-sm text-slate-500">
-                Belum ada kandidat.
+                Belum ada kandidat pada tahap aktif.
               </p>
             ) : (
               <div className="mt-4 space-y-4">
-                {data.candidates.map((candidate) => {
+                {displayCandidates.map((candidate) => {
                   const percent =
-                    data.totalVotes > 0
-                      ? (candidate.voteCount / data.totalVotes) * 100
+                    totalVotes > 0
+                      ? (candidate.voteCount / totalVotes) * 100
                       : 0;
 
                   return (
@@ -168,6 +190,14 @@ export default async function AdminDashboardPage() {
             )}
           </section>
         </div>
+
+        <StageManager
+          stages={stageData.stages}
+          configs={stageData.configs}
+          candidates={stageData.candidates}
+          voters={stageData.voters}
+          auditLogs={stageData.auditLogs}
+        />
 
         <div className="grid gap-4 sm:grid-cols-3">
           {[

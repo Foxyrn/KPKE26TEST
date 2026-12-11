@@ -539,9 +539,22 @@ export async function generateEmergencyToken(nim: string) {
 
   try {
     const admin = getSupabaseAdmin();
+    const { data: stage } = await admin
+      .from("voting_stages")
+      .select("id, name")
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!stage) {
+      return {
+        success: false,
+        message: "Tidak ada tahap voting yang aktif.",
+      };
+    }
+
     const { data: voter, error: voterError } = await admin
       .from("voters")
-      .select("nim, has_voted")
+      .select("nim")
       .eq("nim", normalizedNim)
       .maybeSingle();
 
@@ -551,10 +564,18 @@ export async function generateEmergencyToken(nim: string) {
     if (!voter) {
       return { success: false, message: "Pemilih tidak ditemukan." };
     }
-    if (voter.has_voted) {
+
+    const { data: existingVote } = await admin
+      .from("stage_votes")
+      .select("nim")
+      .eq("stage_id", stage.id)
+      .eq("nim", normalizedNim)
+      .maybeSingle();
+
+    if (existingVote) {
       return {
         success: false,
-        message: "Pemilih sudah menggunakan hak suara.",
+        message: "Pemilih sudah memilih di tahap ini.",
       };
     }
 
@@ -562,6 +583,7 @@ export async function generateEmergencyToken(nim: string) {
       .from("voting_tokens")
       .delete()
       .eq("generated_for", normalizedNim)
+      .eq("stage_id", stage.id)
       .eq("is_used", false);
 
     if (clearError) {
@@ -577,6 +599,7 @@ export async function generateEmergencyToken(nim: string) {
       const { error } = await admin.from("voting_tokens").insert({
         token,
         generated_for: normalizedNim,
+        stage_id: stage.id,
         is_used: false,
         expires_at: expiresAt,
       });
@@ -585,7 +608,7 @@ export async function generateEmergencyToken(nim: string) {
         revalidatePath("/admin/voters");
         return {
           success: true,
-          message: `Token darurat untuk ${normalizedNim} dibuat.`,
+          message: `Token darurat untuk ${normalizedNim} di tahap "${stage.name}" dibuat.`,
           token,
           expiresAt,
         };

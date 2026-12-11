@@ -10,28 +10,20 @@ export async function getVotingState(): Promise<VotingState> {
   try {
     const admin = getSupabaseAdmin();
     const { data } = await admin
-      .from("settings")
-      .select("key, value")
-      .in("key", ["voting_start", "voting_end", "voting_status"]);
+      .from("voting_stages")
+      .select("status, scheduled_start, scheduled_end, started_at")
+      .eq("status", "active")
+      .maybeSingle();
 
-    const start = data?.find((row) => row.key === "voting_start")?.value ?? "";
-    const end = data?.find((row) => row.key === "voting_end")?.value ?? "";
-    const currentStatus = data?.find(
-      (row) => row.key === "voting_status",
-    )?.value;
-
-    if (!start || !end) {
-      return {
-        status: currentStatus === "open" ? "open" : "closed",
-        start,
-        end,
-      };
+    if (!data) {
+      return { status: "closed", start: "", end: "" };
     }
 
-    const now = new Date();
-    const isOpen = now >= new Date(start) && now <= new Date(end);
-
-    return { status: isOpen ? "open" : "closed", start, end };
+    return {
+      status: "open",
+      start: data.scheduled_start ?? data.started_at ?? "",
+      end: data.scheduled_end ?? "",
+    };
   } catch {
     return { status: "closed", start: "", end: "" };
   }
@@ -49,13 +41,30 @@ export async function getVoterState(
     const admin = getSupabaseAdmin();
     const { data } = await admin
       .from("voters")
-      .select("name, has_voted")
+      .select("name")
       .eq("nim", nim)
       .maybeSingle();
 
     if (!data) return null;
 
-    return { name: data.name, hasVoted: Boolean(data.has_voted) };
+    const { data: stage } = await admin
+      .from("voting_stages")
+      .select("id")
+      .eq("status", "active")
+      .maybeSingle();
+
+    let hasVoted = false;
+    if (stage) {
+      const { data: vote } = await admin
+        .from("stage_votes")
+        .select("nim")
+        .eq("stage_id", stage.id)
+        .eq("nim", nim)
+        .maybeSingle();
+      hasVoted = Boolean(vote);
+    }
+
+    return { name: data.name, hasVoted };
   } catch {
     return null;
   }

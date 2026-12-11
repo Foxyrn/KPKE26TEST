@@ -207,9 +207,18 @@ export async function getVoterTokens(): Promise<Map<string, VoterToken>> {
 
   try {
     const admin = getSupabaseAdmin();
+    const { data: stage } = await admin
+      .from("voting_stages")
+      .select("id")
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!stage) return tokens;
+
     const { data } = await admin
       .from("voting_tokens")
       .select("token, generated_for, is_used, expires_at, created_at")
+      .eq("stage_id", stage.id)
       .not("generated_for", "is", null)
       .order("created_at", { ascending: false });
 
