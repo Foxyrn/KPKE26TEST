@@ -338,6 +338,14 @@ export default function VoterCards({
                     </span>
                     {token && tokenStatus ? (
                       <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+                        {formatTokenCreatedAt(token.createdAt) && (
+                          <span
+                            className="shrink-0 font-mono text-[9px] text-slate-400"
+                            title={`Token dibuat ${formatDate(token.createdAt)}`}
+                          >
+                            {formatTokenCreatedAt(token.createdAt)}
+                          </span>
+                        )}
                         <code
                           className="truncate font-mono text-xs font-bold text-slate-800"
                           title={
@@ -348,14 +356,6 @@ export default function VoterCards({
                         >
                           {token.token}
                         </code>
-                        {formatTokenCreatedAt(token.createdAt) && (
-                          <span
-                            className="shrink-0 font-mono text-[9px] text-slate-400"
-                            title={`Token dibuat ${formatDate(token.createdAt)}`}
-                          >
-                            {formatTokenCreatedAt(token.createdAt)}
-                          </span>
-                        )}
                         <span
                           className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium ${tokenStatus.className}`}
                         >
