@@ -217,8 +217,8 @@ export default function AnalysisPanel({
                         style={{
                           height: `${Math.max(
                             3,
-                            (hour.count / maxHour) * 100,
-                          )}%`,
+                            Math.round((hour.count / maxHour) * 96),
+                          )}px`,
                         }}
                         title={`${hour.label} · ${hour.count}`}
                       />
@@ -226,17 +226,22 @@ export default function AnalysisPanel({
                   </div>
                 ))}
               </div>
-              <div className="mt-1 flex gap-1">
-                {hourWindow.map((hour, index) => (
-                  <span
-                    key={hour?.key ?? `empty-${index}`}
-                    className={`flex-1 text-center text-[8px] text-slate-400 ${
-                      hour && labelKeys.has(hour.key) ? "" : "invisible"
-                    }`}
-                  >
-                    {hour?.label ?? ""}
-                  </span>
-                ))}
+              <div className="relative mt-1 h-3">
+                {hourWindow.map((hour, index) => {
+                  if (!hour || !labelKeys.has(hour.key)) return null;
+                  const position = ((index + 0.5) / HOUR_WINDOW) * 100;
+                  return (
+                    <span
+                      key={hour.key}
+                      className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-[8px] text-slate-400"
+                      style={{
+                        left: `${Math.min(97, Math.max(3, position))}%`,
+                      }}
+                    >
+                      {hour.label}
+                    </span>
+                  );
+                })}
               </div>
             </div>
 

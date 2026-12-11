@@ -143,6 +143,7 @@ export type CloudflareOverview = {
   analytics: CloudflareAnalytics | null;
   traffic: CloudflareTraffic | null;
   blockedIps: CloudflareBlockedIp[];
+  rulesLoaded: boolean;
   warnings: string[];
 };
 
@@ -634,6 +635,7 @@ async function fetchOverview(): Promise<CloudflareOverview> {
       analytics: null,
       traffic: null,
       blockedIps: [],
+      rulesLoaded: false,
       warnings: [],
     };
   }
@@ -648,6 +650,7 @@ async function fetchOverview(): Promise<CloudflareOverview> {
       analytics: null,
       traffic: null,
       blockedIps: [],
+      rulesLoaded: false,
       warnings: [],
     };
   }
@@ -692,6 +695,7 @@ async function fetchOverview(): Promise<CloudflareOverview> {
     analytics: analyticsResult.data,
     traffic: trafficResult.data,
     blockedIps: rulesResult.data ?? [],
+    rulesLoaded: rulesResult.data !== null,
     warnings,
   };
 }
@@ -699,8 +703,8 @@ async function fetchOverview(): Promise<CloudflareOverview> {
 let cache: { at: number; data: CloudflareOverview } | null = null;
 let cacheLoaded = false;
 
-async function loadCloudflareCache(): Promise<void> {
-  if (cacheLoaded) return;
+async function loadCloudflareCache(force = false): Promise<void> {
+  if (cacheLoaded && !force) return;
   cacheLoaded = true;
 
   try {
@@ -716,7 +720,10 @@ async function loadCloudflareCache(): Promise<void> {
       }
       cache = {
         at: parsed.at,
-        data: parsed.data,
+        data: {
+          ...parsed.data,
+          rulesLoaded: parsed.data.rulesLoaded === true,
+        },
       };
     }
   } catch {
@@ -733,6 +740,26 @@ async function persistCloudflareCache(): Promise<void> {
   }
 }
 
+async function ensureBlockedIps(): Promise<void> {
+  if (!cache || cache.data.rulesLoaded || !cache.data.configured) return;
+
+  const credentials = getCloudflareCredentials();
+  if (!credentials) return;
+
+  const result = await getAccessRules(credentials.auth, credentials.zoneId);
+  if (!result.data) return;
+
+  cache = {
+    at: cache.at,
+    data: {
+      ...cache.data,
+      blockedIps: result.data,
+      rulesLoaded: true,
+    },
+  };
+  await persistCloudflareCache();
+}
+
 export async function markIpBlockedInCache(
   rule: CloudflareBlockedIp,
 ): Promise<void> {
@@ -747,6 +774,7 @@ export async function markIpBlockedInCache(
         ...cache.data.blockedIps.filter((item) => item.value !== rule.value),
         rule,
       ],
+      rulesLoaded: true,
     },
   };
   await persistCloudflareCache();
@@ -761,6 +789,7 @@ export async function markIpUnblockedInCache(ip: string): Promise<void> {
     data: {
       ...cache.data,
       blockedIps: cache.data.blockedIps.filter((item) => item.value !== ip),
+      rulesLoaded: true,
     },
   };
   await persistCloudflareCache();
@@ -770,7 +799,8 @@ export async function getCloudflareOverview(): Promise<CloudflareOverview> {
   await loadCloudflareCache();
 
   if (cache && Date.now() - cache.at < CACHE_TTL) {
-    return cache.data;
+    await ensureBlockedIps();
+    if (cache) return cache.data;
   }
 
   const data = await fetchOverview();
@@ -782,11 +812,13 @@ export async function getCloudflareOverview(): Promise<CloudflareOverview> {
 export async function getCloudflarePanelData(
   enabled: boolean,
 ): Promise<CloudflareOverview> {
+  await loadCloudflareCache(true);
+
   if (enabled) {
     return getCloudflareOverview();
   }
 
-  await loadCloudflareCache();
+  await ensureBlockedIps();
 
   if (cache) {
     return cache.data;

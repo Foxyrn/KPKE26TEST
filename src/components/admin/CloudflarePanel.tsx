@@ -311,18 +311,22 @@ export default async function CloudflarePanel({
         </div>
       )}
 
-      {cf.blockedIps.length > 0 && (
-        <div className="border-t border-slate-100 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              IP diblokir
-            </h3>
-            <span className="text-[10px] text-slate-400">
-              {cf.blockedIps.length} aturan aktif di Cloudflare
-            </span>
-          </div>
-          <div className="mt-3 space-y-2">
-            {cf.blockedIps.map((rule) => (
+      <div className="border-t border-slate-100 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            IP diblokir
+          </h3>
+          <span className="text-[10px] text-slate-400">
+            {cf.blockedIps.length} aturan aktif di Cloudflare
+          </span>
+        </div>
+        <div className="mt-3 space-y-2">
+          {cf.blockedIps.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              Tidak ada IP yang diblokir.
+            </p>
+          ) : (
+            cf.blockedIps.map((rule) => (
               <div key={rule.id} className="flex items-center gap-3">
                 <span
                   className="flex-1 truncate font-mono text-[11px] text-slate-700"
@@ -335,10 +339,10 @@ export default async function CloudflarePanel({
                 </span>
                 <BlockIpButton ip={rule.value} blocked />
               </div>
-            ))}
-          </div>
+            ))
+          )}
         </div>
-      )}
+      </div>
 
       {cf.traffic && cf.traffic.clientIps.length > 0 && (
         <div className="border-t border-slate-100 p-5">
