@@ -10,7 +10,7 @@ export type PageKey =
   | "voting"
   | "profile";
 
-export type AnalysisKind = "network" | "system";
+export type AnalysisKind = "network" | "system" | "cloudflare";
 
 export async function getSetting(
   key: string,
@@ -56,13 +56,15 @@ export async function getPageStatus(
 export async function getAnalysisFlags(): Promise<
   Record<AnalysisKind, boolean>
 > {
-  const [network, system] = await Promise.all([
+  const [network, system, cloudflare] = await Promise.all([
     getSetting("analysis_network_enabled", "true"),
     getSetting("analysis_system_enabled", "true"),
+    getSetting("analysis_cloudflare_enabled", "true"),
   ]);
 
   return {
     network: network !== "false",
     system: system !== "false",
+    cloudflare: cloudflare !== "false",
   };
 }

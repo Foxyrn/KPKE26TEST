@@ -69,7 +69,26 @@ function statusClass(status: number): string {
   return "bg-emerald-50 text-emerald-700";
 }
 
-export default async function CloudflarePanel() {
+export default async function CloudflarePanel({
+  enabled = true,
+}: {
+  enabled?: boolean;
+}) {
+  if (!enabled) {
+    return (
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <Cloud className="h-4 w-4 text-slate-400" />
+          <h2 className="text-sm font-semibold text-slate-900">Cloudflare</h2>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">
+          Analisis Cloudflare sedang nonaktif. Aktifkan di bagian Analisis
+          untuk menampilkan dan memperbarui data.
+        </p>
+      </section>
+    );
+  }
+
   const cf = await getCloudflareOverview();
 
   if (!cf.configured) {

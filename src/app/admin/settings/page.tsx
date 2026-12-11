@@ -69,7 +69,7 @@ export default async function AdminSettingsPage() {
           </p>
         </header>
 
-        <CloudflarePanel />
+        <CloudflarePanel enabled={analysis.cloudflare} />
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="space-y-6">
@@ -131,6 +131,23 @@ export default async function AdminSettingsPage() {
                     <AnalysisToggle
                       kind="system"
                       initialEnabled={analysis.system}
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-800">
+                      Analisis Cloudflare
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Zona, HTTP requests, dan performa dari Cloudflare. Jika
+                      nonaktif, data tidak diperbarui.
+                    </p>
+                  </div>
+                  <div className="w-full sm:w-auto">
+                    <AnalysisToggle
+                      kind="cloudflare"
+                      initialEnabled={analysis.cloudflare}
                     />
                   </div>
                 </div>

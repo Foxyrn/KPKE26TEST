@@ -83,7 +83,7 @@ export async function setAnalysisEnabled(
   if (!(await getAdminSession())) {
     return { success: false, message: "Sesi admin tidak valid." };
   }
-  if (kind !== "network" && kind !== "system") {
+  if (kind !== "network" && kind !== "system" && kind !== "cloudflare") {
     return { success: false, message: "Jenis analisis tidak valid." };
   }
 
