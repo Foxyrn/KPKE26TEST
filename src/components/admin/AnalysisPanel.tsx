@@ -1,7 +1,18 @@
 import type { CachedAnalysis } from "@/lib/analysis-cache";
-import type { RequestStats } from "@/lib/request-stats";
+import type { RequestHour, RequestStats } from "@/lib/request-stats";
 import type { SystemStats } from "@/lib/system-stats";
 import LiveRefresh from "@/components/admin/LiveRefresh";
+
+const HOUR_WINDOW = 24;
+
+function toHourWindow(hours: RequestHour[]): (RequestHour | null)[] {
+  const recent = hours.slice(-HOUR_WINDOW);
+  const empty = Math.max(0, HOUR_WINDOW - recent.length);
+  return [
+    ...Array.from({ length: empty }, () => null),
+    ...recent,
+  ];
+}
 
 function formatBytes(bytes: number): string {
   const gb = bytes / 1024 ** 3;
@@ -91,13 +102,17 @@ export default function AnalysisPanel({
 }) {
   const requests = network?.data ?? null;
   const systemData = system?.data ?? null;
-  const maxHour = Math.max(
-    1,
-    ...(requests?.byHour.map((hour) => hour.count) ?? [1]),
-  );
-  const labelEvery = Math.max(
-    1,
-    Math.ceil((requests?.byHour.length ?? 1) / 6),
+  const hourWindow = toHourWindow(requests?.byHour ?? []);
+  const maxHour = Math.max(1, ...hourWindow.map((hour) => hour?.count ?? 0));
+  const realHours = hourWindow.filter((hour): hour is RequestHour => !!hour);
+  const labelEvery = Math.max(1, Math.ceil(realHours.length / 6));
+  const labelKeys = new Set(
+    realHours
+      .filter(
+        (_, index) =>
+          index % labelEvery === 0 || index === realHours.length - 1,
+      )
+      .map((hour) => hour.key),
   );
   const anyEnabled = networkEnabled || systemEnabled;
 
@@ -188,31 +203,38 @@ export default function AnalysisPanel({
               <p className="text-xs font-medium text-slate-600">
                 Request per jam
               </p>
-              <div className="mt-2 flex h-24 items-end gap-0.5">
-                {requests.byHour.map((hour) => (
+              <div className="mt-2 flex h-24 items-end gap-1">
+                {hourWindow.map((hour, index) => (
                   <div
-                    key={hour.key}
+                    key={hour?.key ?? `empty-${index}`}
                     className="flex h-full min-w-0 flex-1 items-end"
                   >
-                    <div
-                      className="w-full rounded-t-sm bg-blue-500"
-                      style={{
-                        height: `${Math.max(2, (hour.count / maxHour) * 100)}%`,
-                      }}
-                      title={`${hour.label} · ${hour.count}`}
-                    />
+                    {hour && (
+                      <div
+                        className={`w-full rounded-t-sm ${
+                          hour.count > 0 ? "bg-blue-500" : "bg-slate-200"
+                        }`}
+                        style={{
+                          height: `${Math.max(
+                            3,
+                            (hour.count / maxHour) * 100,
+                          )}%`,
+                        }}
+                        title={`${hour.label} · ${hour.count}`}
+                      />
+                    )}
                   </div>
                 ))}
               </div>
-              <div className="mt-1 flex gap-0.5">
-                {requests.byHour.map((hour, index) => (
+              <div className="mt-1 flex gap-1">
+                {hourWindow.map((hour, index) => (
                   <span
-                    key={hour.key}
+                    key={hour?.key ?? `empty-${index}`}
                     className={`flex-1 text-center text-[8px] text-slate-400 ${
-                      index % labelEvery === 0 ? "" : "invisible"
+                      hour && labelKeys.has(hour.key) ? "" : "invisible"
                     }`}
                   >
-                    {hour.label}
+                    {hour?.label ?? ""}
                   </span>
                 ))}
               </div>

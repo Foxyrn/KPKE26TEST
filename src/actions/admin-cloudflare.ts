@@ -3,6 +3,7 @@
 import { isIP } from "net";
 import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/admin-session";
+import { getCloudflareCredentials } from "@/lib/cloudflare";
 
 export async function blockCloudflareIp(ip: string) {
   if (!(await getAdminSession())) {
@@ -10,28 +11,31 @@ export async function blockCloudflareIp(ip: string) {
   }
 
   const value = String(ip ?? "").trim();
-  if (!isIP(value)) {
+  const ipVersion = isIP(value);
+  if (!ipVersion) {
     return { success: false, message: "Format IP tidak valid." };
   }
 
-  const token = process.env.CLOUDFLARE_API_TOKEN;
-  const zoneId = process.env.CLOUDFLARE_ZONE_ID;
-  if (!token || !zoneId) {
+  const credentials = getCloudflareCredentials();
+  if (!credentials) {
     return { success: false, message: "Cloudflare belum dikonfigurasi." };
   }
 
   try {
     const response = await fetch(
-      `https://api.cloudflare.com/client/v4/zones/${zoneId}/firewall/access_rules/rules`,
+      `https://api.cloudflare.com/client/v4/zones/${credentials.zoneId}/firewall/access_rules/rules`,
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...credentials.auth,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
           mode: "block",
-          configuration: { target: "ip", value },
+          configuration: {
+            target: ipVersion === 6 ? "ip6" : "ip",
+            value,
+          },
           notes: "Blocked from KPK26 admin panel",
         }),
         cache: "no-store",

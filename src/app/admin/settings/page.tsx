@@ -48,9 +48,16 @@ export default async function AdminSettingsPage() {
 
   await loadAnalysisCache();
 
+  const cachedNetwork = getNetworkCache();
+  const cachedSystem = getSystemCache();
+
   const [freshNetwork, freshSystem] = await Promise.all([
-    analysis.network ? getRequestStats() : Promise.resolve(null),
-    analysis.system ? getSystemStats() : Promise.resolve(null),
+    analysis.network || !cachedNetwork
+      ? getRequestStats()
+      : Promise.resolve(null),
+    analysis.system || !cachedSystem
+      ? getSystemStats()
+      : Promise.resolve(null),
   ]);
 
   if (freshNetwork) await setNetworkCache(freshNetwork);

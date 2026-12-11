@@ -1,5 +1,11 @@
+import { readFile, writeFile } from "fs/promises";
+import path from "path";
+
 const API_BASE = "https://api.cloudflare.com/client/v4";
 const CACHE_TTL = 15 * 1000;
+const CACHE_PATH =
+  process.env.CLOUDFLARE_CACHE_PATH ||
+  path.join(process.cwd(), ".cloudflare-cache.json");
 
 type CfApiResponse<T> = {
   success: boolean;
@@ -129,9 +135,22 @@ function getConfig() {
   return {
     token: process.env.CLOUDFLARE_API_TOKEN ?? "",
     email: process.env.CLOUDFLARE_API_EMAIL ?? "",
-    key: process.env.CLOUDFLARE_GLOBAL_API_KEY ?? "",
+    key:
+      process.env.CLOUDFLARE_GLOBAL_API_KEY ??
+      process.env.CLOUDFLARE_API_KEY ??
+      "",
     zoneId: process.env.CLOUDFLARE_ZONE_ID ?? "",
   };
+}
+
+export function getCloudflareCredentials(): {
+  auth: Record<string, string>;
+  zoneId: string;
+} | null {
+  const { token, email, key, zoneId } = getConfig();
+  const auth = authHeaders(token, email, key);
+  if (!auth || !zoneId) return null;
+  return { auth, zoneId };
 }
 
 function authHeaders(
@@ -630,14 +649,45 @@ async function fetchOverview(): Promise<CloudflareOverview> {
 }
 
 let cache: { at: number; data: CloudflareOverview } | null = null;
+let cacheLoaded = false;
+
+async function loadCloudflareCache(): Promise<void> {
+  if (cacheLoaded) return;
+  cacheLoaded = true;
+
+  try {
+    const raw = await readFile(CACHE_PATH, "utf8");
+    const parsed = JSON.parse(raw) as {
+      at?: number;
+      data?: CloudflareOverview;
+    } | null;
+    if (parsed?.data && typeof parsed.at === "number") {
+      cache = { at: parsed.at, data: parsed.data };
+    }
+  } catch {
+    // belum ada cache
+  }
+}
+
+async function persistCloudflareCache(): Promise<void> {
+  if (!cache) return;
+  try {
+    await writeFile(CACHE_PATH, JSON.stringify(cache), "utf8");
+  } catch {
+    // cache file tidak wajib; abaikan jika FS read-only
+  }
+}
 
 export async function getCloudflareOverview(): Promise<CloudflareOverview> {
+  await loadCloudflareCache();
+
   if (cache && Date.now() - cache.at < CACHE_TTL) {
     return cache.data;
   }
 
   const data = await fetchOverview();
   cache = { at: Date.now(), data };
+  await persistCloudflareCache();
   return data;
 }
 
@@ -648,11 +698,14 @@ export async function getCloudflarePanelData(
     return getCloudflareOverview();
   }
 
+  await loadCloudflareCache();
+
   if (cache) {
     return cache.data;
   }
 
   const data = await fetchOverview();
   cache = { at: Date.now(), data };
+  await persistCloudflareCache();
   return data;
 }
