@@ -119,17 +119,33 @@ export type CloudflareOverview = {
 function getConfig() {
   return {
     token: process.env.CLOUDFLARE_API_TOKEN ?? "",
+    email: process.env.CLOUDFLARE_API_EMAIL ?? "",
+    key: process.env.CLOUDFLARE_GLOBAL_API_KEY ?? "",
     zoneId: process.env.CLOUDFLARE_ZONE_ID ?? "",
   };
 }
 
+function authHeaders(
+  token: string,
+  email: string,
+  key: string,
+): Record<string, string> | null {
+  if (email && key) {
+    return { "X-Auth-Email": email, "X-Auth-Key": key };
+  }
+  if (token) {
+    return { Authorization: `Bearer ${token}` };
+  }
+  return null;
+}
+
 async function apiGet<T>(
   path: string,
-  token: string,
+  auth: Record<string, string>,
 ): Promise<{ data: T | null; error: string | null }> {
   try {
     const response = await fetch(`${API_BASE}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: auth,
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     });
@@ -157,7 +173,7 @@ async function apiGet<T>(
 }
 
 async function getAnalytics(
-  token: string,
+  auth: Record<string, string>,
   zoneId: string,
 ): Promise<{ data: CloudflareAnalytics | null; error: string | null }> {
   const now = new Date();
@@ -186,7 +202,7 @@ async function getAnalytics(
     const response = await fetch(`${API_BASE}/graphql`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...auth,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -242,7 +258,7 @@ async function getAnalytics(
 }
 
 async function cfGraphQL<T>(
-  token: string,
+  auth: Record<string, string>,
   query: string,
   variables: Record<string, unknown>,
 ): Promise<{ data: T | null; error: string | null }> {
@@ -250,7 +266,7 @@ async function cfGraphQL<T>(
     const response = await fetch(`${API_BASE}/graphql`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...auth,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ query, variables }),
@@ -283,7 +299,7 @@ async function cfGraphQL<T>(
 }
 
 async function getTraffic(
-  token: string,
+  auth: Record<string, string>,
   zoneId: string,
 ): Promise<{ data: CloudflareTraffic | null; error: string | null }> {
   const now = new Date();
@@ -332,12 +348,12 @@ async function getTraffic(
       viewer?: {
         zones?: { httpRequestsAdaptiveGroups?: CfTrafficGroup[] }[];
       };
-    }>(token, outcomesQuery, { zone: zoneId, since, until }),
+    }>(auth, outcomesQuery, { zone: zoneId, since, until }),
     cfGraphQL<{
       viewer?: {
         zones?: { httpRequestsAdaptiveGroups?: CfRecentGroup[] }[];
       };
-    }>(token, recentQuery, { zone: zoneId, since, until }),
+    }>(auth, recentQuery, { zone: zoneId, since, until }),
   ]);
 
   if (!outcomesResult.data) {
@@ -434,11 +450,12 @@ async function getTraffic(
     error: recentResult.error,
   };
 }
+async function fetchOverview(): Promise<CloudflareOverview> {
+  const fetchedAt = new Date().toISOString();
+  const { token, email, key, zoneId } = getConfig();
+  const auth = authHeaders(token, email, key);
 
-async function fetchOverview(): Promise<CloudflareOverview> {  const fetchedAt = new Date().toISOString();
-  const { token, zoneId } = getConfig();
-
-  if (!token || !zoneId) {
+  if (!auth || !zoneId) {
     return {
       configured: false,
       fetchedAt,
@@ -450,7 +467,7 @@ async function fetchOverview(): Promise<CloudflareOverview> {  const fetchedAt =
     };
   }
 
-  const zoneResult = await apiGet<CfZone>(`/zones/${zoneId}`, token);
+  const zoneResult = await apiGet<CfZone>(`/zones/${zoneId}`, auth);
   if (!zoneResult.data) {
     return {
       configured: true,
@@ -465,8 +482,8 @@ async function fetchOverview(): Promise<CloudflareOverview> {  const fetchedAt =
 
   const zone = zoneResult.data;
   const [analyticsResult, trafficResult] = await Promise.all([
-    getAnalytics(token, zoneId),
-    getTraffic(token, zoneId),
+    getAnalytics(auth, zoneId),
+    getTraffic(auth, zoneId),
   ]);
   const warnings: string[] = [];
 
