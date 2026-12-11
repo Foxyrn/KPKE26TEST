@@ -5,6 +5,7 @@ import AnalysisToggle from "@/components/admin/AnalysisToggle";
 import CloudflarePanel from "@/components/admin/CloudflarePanel";
 import CloudflareSwitch from "@/components/admin/CloudflareSwitch";
 import PageStatusControl from "@/components/admin/PageStatusControl";
+import RateLimiterForm from "@/components/admin/RateLimiterForm";
 import { getAdminSession } from "@/lib/admin-session";
 import {
   getNetworkCache,
@@ -19,6 +20,7 @@ import {
   getAnalysisFlags,
   getCloudflareEnabled,
   getPageStatus,
+  getRateLimitSettings,
   type PageKey,
 } from "@/lib/settings";
 
@@ -40,9 +42,10 @@ export default async function AdminSettingsPage() {
     redirect("/admin/login");
   }
 
-  const [cloudflare, analysis, statuses] = await Promise.all([
+  const [cloudflare, analysis, rateLimit, statuses] = await Promise.all([
     getCloudflareEnabled(),
     getAnalysisFlags(),
+    getRateLimitSettings(),
     Promise.all(PAGES.map((page) => getPageStatus(page.key))),
   ]);
 
@@ -158,6 +161,26 @@ export default async function AdminSettingsPage() {
                     />
                   </div>
                 </div>
+              </div>
+            </section>
+
+            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b border-slate-100 px-5 py-4">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Rate Limiter
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Diterapkan di edge Cloudflare sebelum request mencapai server.
+                </p>
+              </div>
+              <div className="px-5 py-4">
+                <RateLimiterForm
+                  initialEnabled={rateLimit.enabled}
+                  initialPaths={rateLimit.paths}
+                  initialThreshold={rateLimit.threshold}
+                  period={rateLimit.period}
+                  mitigationTimeout={rateLimit.mitigationTimeout}
+                />
               </div>
             </section>
 

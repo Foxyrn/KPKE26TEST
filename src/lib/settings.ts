@@ -68,3 +68,39 @@ export async function getAnalysisFlags(): Promise<
     cloudflare: cloudflare !== "false",
   };
 }
+
+export type RateLimitSettings = {
+  enabled: boolean;
+  paths: string[];
+  threshold: number;
+  period: number;
+  mitigationTimeout: number;
+};
+
+export const RATE_LIMIT_PERIOD = 10;
+export const RATE_LIMIT_MITIGATION_TIMEOUT = 10;
+
+export async function getRateLimitSettings(): Promise<RateLimitSettings> {
+  const [enabled, paths, threshold] = await Promise.all([
+    getSetting("rate_limit_enabled", "true"),
+    getSetting("rate_limit_paths", "/login,/admin/login"),
+    getSetting("rate_limit_threshold", "60"),
+  ]);
+
+  const parsedThreshold = Number(threshold);
+  const parsedPaths = paths
+    .split(",")
+    .map((path) => path.trim())
+    .filter(Boolean);
+
+  return {
+    enabled: enabled !== "false",
+    paths: parsedPaths.length > 0 ? parsedPaths : ["/login", "/admin/login"],
+    threshold:
+      Number.isFinite(parsedThreshold) && parsedThreshold >= 1
+        ? Math.round(parsedThreshold)
+        : 60,
+    period: RATE_LIMIT_PERIOD,
+    mitigationTimeout: RATE_LIMIT_MITIGATION_TIMEOUT,
+  };
+}

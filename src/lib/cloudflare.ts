@@ -1,5 +1,9 @@
 import { readFile, writeFile } from "fs/promises";
 import path from "path";
+import {
+  RATE_LIMIT_MITIGATION_TIMEOUT,
+  RATE_LIMIT_PERIOD,
+} from "@/lib/settings";
 
 const API_BASE = "https://api.cloudflare.com/client/v4";
 const CACHE_TTL = 15 * 1000;
@@ -105,6 +109,30 @@ type CfAccessRule = {
   notes?: string;
   configuration: { target: string; value: string };
 };
+
+type CfRateLimitRule = {
+  id?: string;
+  action?: string;
+  expression?: string;
+  description?: string;
+  enabled?: boolean;
+  ratelimit?: {
+    characteristics?: string[];
+    period?: number;
+    requests_per_period?: number;
+    mitigation_timeout?: number;
+  };
+};
+
+type CfRateLimitRuleset = {
+  id: string;
+  name: string;
+  phase: string;
+  version: string;
+  rules?: CfRateLimitRule[];
+};
+
+const RATE_LIMIT_DESCRIPTION = "KPK26 rate limiter";
 
 export type CloudflareTraffic = {
   since: string;
@@ -619,6 +647,166 @@ async function getAccessRules(
       })),
     error: null,
   };
+}
+
+async function fetchRateLimitRuleset(
+  auth: Record<string, string>,
+  zoneId: string,
+): Promise<{ data: CfRateLimitRuleset | null; error: string | null }> {
+  try {
+    const response = await fetch(
+      `${API_BASE}/zones/${zoneId}/rulesets/phases/http_ratelimit/entrypoint`,
+      {
+        headers: auth,
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+
+    if (response.status === 404) {
+      return { data: null, error: null };
+    }
+
+    const body = (await response.json().catch(() => null)) as
+      | CfApiResponse<CfRateLimitRuleset>
+      | null;
+
+    if (!response.ok || !body?.success) {
+      return {
+        data: null,
+        error: body?.errors?.[0]?.message ?? `HTTP ${response.status}`,
+      };
+    }
+
+    return { data: body.result, error: null };
+  } catch (error) {
+    return {
+      data: null,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal mengambil rate limit ruleset.",
+    };
+  }
+}
+
+async function putRateLimitRules(
+  auth: Record<string, string>,
+  zoneId: string,
+  rules: CfRateLimitRule[],
+): Promise<{ success: boolean; message: string }> {
+  try {
+    const response = await fetch(
+      `${API_BASE}/zones/${zoneId}/rulesets/phases/http_ratelimit/entrypoint`,
+      {
+        method: "PUT",
+        headers: {
+          ...auth,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ rules }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+
+    const body = (await response.json().catch(() => null)) as
+      | CfApiResponse<CfRateLimitRuleset>
+      | null;
+
+    if (!response.ok || !body?.success) {
+      return {
+        success: false,
+        message: body?.errors?.[0]?.message ?? `HTTP ${response.status}`,
+      };
+    }
+
+    return { success: true, message: "Rate limiter diperbarui di Cloudflare." };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Gagal memperbarui rate limiter.",
+    };
+  }
+}
+
+function buildRateLimitExpression(paths: string[]): string {
+  const valid = paths
+    .map((value) => value.trim())
+    .filter((value) => value.startsWith("/"));
+
+  if (valid.length === 0) return '(http.request.uri.path ne "")';
+
+  return `(${valid
+    .map((value) => `http.request.uri.path eq ${JSON.stringify(value)}`)
+    .join(" or ")})`;
+}
+
+export async function applyCloudflareRateLimit(
+  paths: string[],
+  threshold: number,
+): Promise<{ success: boolean; message: string }> {
+  const credentials = getCloudflareCredentials();
+  if (!credentials) {
+    return { success: false, message: "Cloudflare belum dikonfigurasi." };
+  }
+
+  const existing = await fetchRateLimitRuleset(
+    credentials.auth,
+    credentials.zoneId,
+  );
+  if (existing.error) {
+    return { success: false, message: existing.error };
+  }
+
+  const others = (existing.data?.rules ?? []).filter(
+    (rule) => rule.description !== RATE_LIMIT_DESCRIPTION,
+  );
+
+  const rule: CfRateLimitRule = {
+    action: "block",
+    expression: buildRateLimitExpression(paths),
+    description: RATE_LIMIT_DESCRIPTION,
+    enabled: true,
+    ratelimit: {
+      characteristics: ["cf.colo.id", "ip.src"],
+      period: RATE_LIMIT_PERIOD,
+      requests_per_period: threshold,
+      mitigation_timeout: RATE_LIMIT_MITIGATION_TIMEOUT,
+    },
+  };
+
+  return putRateLimitRules(credentials.auth, credentials.zoneId, [
+    ...others,
+    rule,
+  ]);
+}
+
+export async function disableCloudflareRateLimit(): Promise<{
+  success: boolean;
+  message: string;
+}> {
+  const credentials = getCloudflareCredentials();
+  if (!credentials) {
+    return { success: false, message: "Cloudflare belum dikonfigurasi." };
+  }
+
+  const existing = await fetchRateLimitRuleset(
+    credentials.auth,
+    credentials.zoneId,
+  );
+  if (existing.error) {
+    return { success: false, message: existing.error };
+  }
+
+  const others = (existing.data?.rules ?? []).filter(
+    (rule) => rule.description !== RATE_LIMIT_DESCRIPTION,
+  );
+
+  return putRateLimitRules(credentials.auth, credentials.zoneId, others);
 }
 
 async function fetchOverview(): Promise<CloudflareOverview> {
