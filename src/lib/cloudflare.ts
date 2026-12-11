@@ -614,3 +614,19 @@ export async function getCloudflareOverview(): Promise<CloudflareOverview> {
   cache = { at: Date.now(), data };
   return data;
 }
+
+export async function getCloudflarePanelData(
+  enabled: boolean,
+): Promise<CloudflareOverview> {
+  if (enabled) {
+    return getCloudflareOverview();
+  }
+
+  if (cache) {
+    return cache.data;
+  }
+
+  const data = await fetchOverview();
+  cache = { at: Date.now(), data };
+  return data;
+}

@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { getCloudflareOverview } from "@/lib/cloudflare";
+import { getCloudflarePanelData } from "@/lib/cloudflare";
 
 function formatNumber(value: number): string {
   return new Intl.NumberFormat("id-ID").format(value);
@@ -74,22 +74,7 @@ export default async function CloudflarePanel({
 }: {
   enabled?: boolean;
 }) {
-  if (!enabled) {
-    return (
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-center gap-2">
-          <Cloud className="h-4 w-4 text-slate-400" />
-          <h2 className="text-sm font-semibold text-slate-900">Cloudflare</h2>
-        </div>
-        <p className="mt-2 text-xs text-slate-500">
-          Analisis Cloudflare sedang nonaktif. Aktifkan di bagian Analisis
-          untuk menampilkan dan memperbarui data.
-        </p>
-      </section>
-    );
-  }
-
-  const cf = await getCloudflareOverview();
+  const cf = await getCloudflarePanelData(enabled);
 
   if (!cf.configured) {
     return (
@@ -153,6 +138,12 @@ export default async function CloudflarePanel({
             <p className="mt-0.5 truncate text-xs text-slate-500">
               {zone.name} · {zone.plan} · {zone.accountName}
             </p>
+            {!enabled && (
+              <p className="mt-1 text-[11px] text-amber-700">
+                Analisis nonaktif — data terakhir tetap ditampilkan dan tidak
+                diperbarui.
+              </p>
+            )}
           </div>
         </div>
         <a
@@ -518,8 +509,8 @@ export default async function CloudflarePanel({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3 text-[11px] text-slate-500">
         <span>
           Analytics: {analytics ? analytics.date : "tidak tersedia"} · Token
-          permissions: {zone.permissions.join(", ") || "-"} · Auto-refresh 20
-          detik
+          permissions: {zone.permissions.join(", ") || "-"} ·{" "}
+          {enabled ? "Auto-refresh 20 detik" : "Auto-refresh nonaktif"}
         </span>
       </div>
     </section>

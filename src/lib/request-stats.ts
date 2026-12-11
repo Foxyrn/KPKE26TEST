@@ -4,6 +4,46 @@ import { promisify } from "util";
 const execFileAsync = promisify(execFile);
 const LOG_PATH = process.env.NGINX_ACCESS_LOG || "/var/log/nginx/access.log";
 const MAX_LINES = 50_000;
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function parseHourKey(key: string): number | null {
+  const [datePart, hourPart] = key.split(" ");
+  const parts = datePart.split("/");
+  if (parts.length !== 3) return null;
+
+  const day = Number(parts[0]);
+  const month = MONTHS.indexOf(parts[1]);
+  const year = Number(parts[2]);
+  const hour = Number(hourPart);
+
+  if (
+    !Number.isFinite(day) ||
+    month < 0 ||
+    !Number.isFinite(year) ||
+    !Number.isFinite(hour)
+  ) {
+    return null;
+  }
+
+  return Date.UTC(year, month, day, hour);
+}
 
 export type RequestHour = { key: string; label: string; count: number };
 export type RequestPath = { path: string; count: number };
@@ -72,7 +112,24 @@ export async function getRequestStats(): Promise<RequestStats | null> {
       }
     }
 
-    const byHour = [...byHourMap.values()].slice(-24);
+    const latestHour = [...byHourMap.keys()]
+      .map((key) => ({ key, time: parseHourKey(key) }))
+      .filter((entry): entry is { key: string; time: number } => entry.time !== null)
+      .sort((a, b) => a.time - b.time)
+      .at(-1)?.time ?? Date.now();
+
+    const byHour: RequestHour[] = [];
+    for (let index = 23; index >= 0; index -= 1) {
+      const date = new Date(latestHour - index * 3_600_000);
+      const hour = pad(date.getUTCHours());
+      const key = `${pad(date.getUTCDate())}/${MONTHS[date.getUTCMonth()]}/${date.getUTCFullYear()} ${hour}`;
+      byHour.push({
+        key,
+        label: `${hour}:00`,
+        count: byHourMap.get(key)?.count ?? 0,
+      });
+    }
+
     const topPaths = [...pathMap.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
