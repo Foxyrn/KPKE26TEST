@@ -81,6 +81,11 @@ export type CloudflareRecentRequest = {
   count: number;
 };
 
+export type CloudflareClientIp = {
+  ip: string;
+  count: number;
+};
+
 export type CloudflareTraffic = {
   since: string;
   until: string;
@@ -91,6 +96,7 @@ export type CloudflareTraffic = {
   performance: { p50: number; p95: number; p99: number } | null;
   protocols: { protocol: string; count: number }[];
   topPaths: { path: string; requests: number; bytes: number }[];
+  clientIps: CloudflareClientIp[];
   points: CloudflareTrafficPoint[];
   recent: CloudflareRecentRequest[];
 };
@@ -375,6 +381,14 @@ async function getTraffic(
           sum { edgeResponseBytes }
           dimensions { clientRequestPath }
         }
+        clientIps: httpRequestsAdaptiveGroups(
+          limit: 10
+          filter: { datetime_geq: $since, datetime_leq: $until }
+          orderBy: [count_DESC]
+        ) {
+          count
+          dimensions { clientIP }
+        }
       }
     }
   }`;
@@ -408,6 +422,10 @@ async function getTraffic(
             count: number;
             sum: { edgeResponseBytes: number };
             dimensions: { clientRequestPath: string };
+          }[];
+          clientIps?: {
+            count: number;
+            dimensions: { clientIP: string };
           }[];
         }[];
       };
@@ -517,6 +535,13 @@ async function getTraffic(
     }))
     .sort((a, b) => b.bytes - a.bytes);
 
+  const clientIps = (stats?.clientIps ?? [])
+    .map((group) => ({
+      ip: group.dimensions.clientIP || "unknown",
+      count: group.count ?? 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+
   return {
     data: {
       since,
@@ -528,6 +553,7 @@ async function getTraffic(
       performance,
       protocols,
       topPaths,
+      clientIps,
       points,
       recent,
     },

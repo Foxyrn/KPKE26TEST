@@ -9,6 +9,7 @@ import {
   Users,
 } from "lucide-react";
 import { getCloudflarePanelData } from "@/lib/cloudflare";
+import BlockIpButton from "./BlockIpButton";
 
 function formatNumber(value: number): string {
   return new Intl.NumberFormat("id-ID").format(value);
@@ -303,6 +304,49 @@ export default async function CloudflarePanel({
                 <p className="text-xs text-slate-500">Belum ada data.</p>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {cf.traffic && cf.traffic.clientIps.length > 0 && (
+        <div className="border-t border-slate-100 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Top client IPs
+            </h3>
+            <span className="text-[10px] text-slate-400">
+              Blokir lewat Cloudflare IP Access Rules
+            </span>
+          </div>
+          <div className="mt-3 space-y-2">
+            {cf.traffic.clientIps.map((item) => {
+              const max = Math.max(
+                1,
+                ...cf.traffic!.clientIps.map((entry) => entry.count),
+              );
+              return (
+                <div key={item.ip} className="flex items-center gap-3">
+                  <span
+                    className="w-40 shrink-0 truncate font-mono text-[11px] text-slate-700"
+                    title={item.ip}
+                  >
+                    {item.ip}
+                  </span>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-1.5 rounded-full bg-blue-500"
+                      style={{
+                        width: `${(item.count / max) * 100}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="w-10 shrink-0 text-right text-[11px] text-slate-500">
+                    {formatNumber(item.count)}
+                  </span>
+                  <BlockIpButton ip={item.ip} />
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
