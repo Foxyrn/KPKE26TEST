@@ -426,6 +426,7 @@ export default function StageManager({
 
                     {stage.status === "paused" && (
                       <>
+                        <StagePrintActions stageId={stage.id} />
                         <button
                           type="button"
                           disabled={busy}
@@ -470,15 +471,18 @@ export default function StageManager({
                     )}
 
                     {stage.status === "ended" && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => openDeleteModal(stage)}
-                        className={`${buttonClass} border-red-200 text-red-600 hover:bg-red-50`}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        Hapus
-                      </button>
+                      <>
+                        <StagePrintActions stageId={stage.id} />
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => openDeleteModal(stage)}
+                          className={`${buttonClass} border-red-200 text-red-600 hover:bg-red-50`}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Hapus
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
