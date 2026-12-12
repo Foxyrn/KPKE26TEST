@@ -47,14 +47,147 @@ export default async function AdminResultsPage() {
         </header>
 
         {!data ? (
-          <section className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-            <p className="text-sm font-medium text-slate-700">
-              Belum ada tahap voting aktif.
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Aktifkan tahap voting untuk menampilkan hasil dan mengunduh PDF.
-            </p>
-          </section>
+          <>
+            <section className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+              <p className="text-sm font-medium text-slate-700">
+                Belum ada tahap voting aktif.
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Aktifkan tahap voting untuk menampilkan hasil dan mengunduh PDF.
+              </p>
+            </section>
+
+            {archivedResults.length > 0 && (
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Hasil Tahap yang Sudah Selesai atau Dijeda
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Buka satu tahap untuk melihat hasil lengkapnya.
+                  </p>
+                </div>
+                {archivedResults.map(({ stage, data: archived }) => (
+                  <details
+                    key={stage.id}
+                    name="archived-stage-results"
+                    className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {stage.name}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {stage.startedAt
+                            ? `Mulai ${formatSchedule(stage.startedAt)}`
+                            : "Belum dimulai"}
+                          {stage.endedAt
+                            ? ` · Selesai ${formatSchedule(stage.endedAt)}`
+                            : ""}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                        {stage.status === "ended" ? "Selesai" : "Dijeda"}
+                      </span>
+                    </summary>
+
+                    {archived ? (
+                      <div className="space-y-5 border-t border-slate-200 p-5">
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <div className="rounded-lg border border-slate-200 p-4">
+                            <p className="text-xs text-slate-500">Sudah memilih</p>
+                            <p className="mt-1 text-xl font-semibold text-slate-900">
+                              {archived.votedVoters}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-slate-200 p-4">
+                            <p className="text-xs text-slate-500">Belum memilih</p>
+                            <p className="mt-1 text-xl font-semibold text-slate-900">
+                              {archived.eligibleVoters - archived.votedVoters}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-slate-200 p-4">
+                            <p className="text-xs text-slate-500">Total pemilih</p>
+                            <p className="mt-1 text-xl font-semibold text-slate-900">
+                              {archived.eligibleVoters}
+                            </p>
+                          </div>
+                        </div>
+
+                        <section>
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            Perolehan Suara Kandidat
+                          </h3>
+                          <div className="mt-3 space-y-2">
+                            {archived.candidates.map((candidate) => (
+                              <div
+                                key={candidate.id}
+                                className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                              >
+                                <span className="font-medium text-slate-800">
+                                  No. {candidate.number} · {candidate.name}
+                                </span>
+                                <span className="shrink-0 text-slate-600">
+                                  {candidate.total} suara
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+
+                        <section className="overflow-x-auto">
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            Data Lengkap Peserta
+                          </h3>
+                          <table className="mt-3 w-full min-w-[700px] text-left text-xs">
+                            <thead className="bg-slate-50 text-slate-500">
+                              <tr>
+                                <th className="px-3 py-2">NIM</th>
+                                <th className="px-3 py-2">Nama</th>
+                                <th className="px-3 py-2">Angkatan</th>
+                                <th className="px-3 py-2">Status</th>
+                                <th className="px-3 py-2">Waktu Voting</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {archived.participants.map((participant) => (
+                                <tr key={participant.nim}>
+                                  <td className="px-3 py-2 font-mono">
+                                    {participant.nim}
+                                  </td>
+                                  <td className="px-3 py-2">{participant.name}</td>
+                                  <td className="px-3 py-2">20{participant.cohort}</td>
+                                  <td
+                                    className={`px-3 py-2 font-medium ${
+                                      participant.hasVoted
+                                        ? "text-emerald-600"
+                                        : "text-amber-600"
+                                    }`}
+                                  >
+                                    {participant.hasVoted ? "Sudah" : "Belum"}
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    {participant.votedAt
+                                      ? formatSchedule(participant.votedAt)
+                                      : "-"}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </section>
+                      </div>
+                    ) : (
+                      <p className="border-t border-slate-200 px-5 py-4 text-xs text-slate-500">
+                        Data hasil tahap ini belum tersedia.
+                      </p>
+                    )}
+                  </details>
+                ))}
+              </section>
+            )}
+          </>
         ) : (
           <>
             <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -432,6 +565,138 @@ export default async function AdminResultsPage() {
                                 </table>
                               </section>
                             </div>
+
+                            <section className="overflow-x-auto">
+                              <h3 className="text-sm font-semibold text-slate-900">
+                                Data Lengkap Peserta
+                              </h3>
+                              <table className="mt-3 w-full min-w-[700px] text-left text-xs">
+                                <thead className="bg-slate-50 text-slate-500">
+                                  <tr>
+                                    <th className="px-3 py-2">NIM</th>
+                                    <th className="px-3 py-2">Nama</th>
+                                    <th className="px-3 py-2">Angkatan</th>
+                                    <th className="px-3 py-2">Status</th>
+                                    <th className="px-3 py-2">Waktu Voting</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {archived.participants.map((participant) => (
+                                    <tr key={participant.nim}>
+                                      <td className="px-3 py-2 font-mono">
+                                        {participant.nim}
+                                      </td>
+                                      <td className="px-3 py-2">{participant.name}</td>
+                                      <td className="px-3 py-2">20{participant.cohort}</td>
+                                      <td
+                                        className={`px-3 py-2 font-medium ${
+                                          participant.hasVoted
+                                            ? "text-emerald-600"
+                                            : "text-amber-600"
+                                        }`}
+                                      >
+                                        {participant.hasVoted ? "Sudah" : "Belum"}
+                                      </td>
+                                      <td className="px-3 py-2">
+                                        {participant.votedAt
+                                          ? formatSchedule(participant.votedAt)
+                                          : "-"}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </section>
+                          </div>
+                        ) : (
+                          <p className="border-t border-slate-200 px-5 py-4 text-xs text-slate-500">
+                            Data hasil tahap ini belum tersedia.
+                          </p>
+                        )}
+                      </details>
+                    ))}
+                  </section>
+                )}
+
+                {!data && archivedResults.length > 0 && (
+                  <section className="space-y-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-slate-900">
+                        Hasil Tahap yang Sudah Selesai atau Dijeda
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Buka satu tahap untuk melihat hasil lengkapnya.
+                      </p>
+                    </div>
+
+                    {archivedResults.map(({ stage, data: archived }) => (
+                      <details
+                        key={stage.id}
+                        name="archived-stage-results"
+                        className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                      >
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {stage.name}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {stage.startedAt
+                                ? `Mulai ${formatSchedule(stage.startedAt)}`
+                                : "Belum dimulai"}
+                              {stage.endedAt
+                                ? ` · Selesai ${formatSchedule(stage.endedAt)}`
+                                : ""}
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                            {stage.status === "ended" ? "Selesai" : "Dijeda"}
+                          </span>
+                        </summary>
+
+                        {archived ? (
+                          <div className="space-y-5 border-t border-slate-200 p-5">
+                            <div className="grid gap-3 sm:grid-cols-3">
+                              <div className="rounded-lg border border-slate-200 p-4">
+                                <p className="text-xs text-slate-500">Sudah memilih</p>
+                                <p className="mt-1 text-xl font-semibold text-slate-900">
+                                  {archived.votedVoters}
+                                </p>
+                              </div>
+                              <div className="rounded-lg border border-slate-200 p-4">
+                                <p className="text-xs text-slate-500">Belum memilih</p>
+                                <p className="mt-1 text-xl font-semibold text-slate-900">
+                                  {archived.eligibleVoters - archived.votedVoters}
+                                </p>
+                              </div>
+                              <div className="rounded-lg border border-slate-200 p-4">
+                                <p className="text-xs text-slate-500">Total pemilih</p>
+                                <p className="mt-1 text-xl font-semibold text-slate-900">
+                                  {archived.eligibleVoters}
+                                </p>
+                              </div>
+                            </div>
+
+                            <section>
+                              <h3 className="text-sm font-semibold text-slate-900">
+                                Perolehan Suara Kandidat
+                              </h3>
+                              <div className="mt-3 space-y-2">
+                                {archived.candidates.map((candidate) => (
+                                  <div
+                                    key={candidate.id}
+                                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                                  >
+                                    <span className="font-medium text-slate-800">
+                                      No. {candidate.number} · {candidate.name}
+                                    </span>
+                                    <span className="shrink-0 text-slate-600">
+                                      {candidate.total} suara
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </section>
 
                             <section className="overflow-x-auto">
                               <h3 className="text-sm font-semibold text-slate-900">
