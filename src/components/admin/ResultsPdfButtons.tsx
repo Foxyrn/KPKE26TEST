@@ -133,6 +133,21 @@ export default function ResultsPdfButtons({
       );
       autoTable(doc, {
         startY: 48,
+        head: [["Status Umum", "Jumlah"]],
+        body: [
+          ["Sudah Memilih", String(data.votedVoters)],
+          ["Belum Memilih", String(data.eligibleVoters - data.votedVoters)],
+          ["Total Pemilih", String(data.eligibleVoters)],
+        ],
+        styles: { fontSize: 9 },
+        headStyles: { fillColor: [30, 64, 175] },
+      });
+
+      const generalTableEnd =
+        (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable
+          ?.finalY ?? 75;
+      autoTable(doc, {
+        startY: generalTableEnd + 8,
         head: [["Angkatan", "Sudah", "Belum", "Total", "Partisipasi"]],
         body: cohorts.map((cohort) => [
           `20${cohort.year}`,
@@ -152,9 +167,6 @@ export default function ResultsPdfButtons({
             participant.nim,
             participant.name,
             participant.hasVoted ? "Sudah" : "Belum",
-            participant.candidateName
-              ? participant.candidateName
-              : "-",
             participant.votedAt
               ? formatDate(participant.votedAt)
               : "-",
@@ -166,7 +178,7 @@ export default function ResultsPdfButtons({
           ?.finalY ?? 80;
       autoTable(doc, {
         startY: summaryEnd + 10,
-        head: [["Angkatan", "NIM", "Nama", "Status", "Pilihan", "Waktu Voting"]],
+        head: [["Angkatan", "NIM", "Nama", "Status", "Waktu Voting"]],
         body: participantBody,
         styles: { fontSize: 8 },
         headStyles: { fillColor: [30, 64, 175] },

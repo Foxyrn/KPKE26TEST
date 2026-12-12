@@ -233,7 +233,7 @@ export default async function AdminResultsPage() {
                   Data Lengkap Peserta
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Peserta dikelompokkan per angkatan berdasarkan dua digit awal NIM.
+                  Pilihan kandidat dirahasiakan. Peserta dikelompokkan per angkatan dan hanya menampilkan status serta waktu voting.
                 </p>
               </div>
               <div className="space-y-6 p-5">
@@ -258,7 +258,6 @@ export default async function AdminResultsPage() {
                               <th className="px-3 py-2 font-medium">NIM</th>
                               <th className="px-3 py-2 font-medium">Nama</th>
                               <th className="px-3 py-2 font-medium">Status</th>
-                              <th className="px-3 py-2 font-medium">Pilihan</th>
                               <th className="px-3 py-2 font-medium">Waktu Voting</th>
                             </tr>
                           </thead>
@@ -281,9 +280,6 @@ export default async function AdminResultsPage() {
                                   >
                                     {participant.hasVoted ? "Sudah" : "Belum"}
                                   </span>
-                                </td>
-                                <td className="px-3 py-2 text-slate-600">
-                                  {participant.candidateName ?? "-"}
                                 </td>
                                 <td className="px-3 py-2 text-slate-600">
                                   {participant.votedAt

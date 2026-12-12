@@ -69,7 +69,6 @@ export type StageParticipant = {
   cohort: string;
   hasVoted: boolean;
   candidateId: number | null;
-  candidateName: string | null;
   votedAt: string | null;
 };
 
@@ -387,16 +386,12 @@ export async function getDetailedActiveStageResults(): Promise<DetailedStageResu
     const participants = eligibleVoterRows
       .map((voter) => {
         const vote = voteMap.get(voter.nim);
-        const candidate = vote
-          ? candidateMap.get(vote.candidateId)
-          : undefined;
         return {
           nim: voter.nim,
           name: voter.name,
           cohort: voter.nim.substring(0, 2) || "??",
           hasVoted: Boolean(vote),
           candidateId: vote?.candidateId ?? null,
-          candidateName: candidate?.name ?? null,
           votedAt: vote?.votedAt ?? null,
         };
       })
