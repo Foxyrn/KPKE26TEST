@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2, Printer } from "lucide-react";
 import type { DetailedStageResults } from "@/lib/stage-data";
 
 type ResultsPdfButtonsProps = {
   data: DetailedStageResults;
+  compact?: boolean;
 };
 
 function formatDate(value: string | null): string {
@@ -47,6 +48,7 @@ function stageFilename(stageName: string, suffix: string): string {
 
 export default function ResultsPdfButtons({
   data,
+  compact = false,
 }: ResultsPdfButtonsProps) {
   const [candidateLoading, setCandidateLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -98,8 +100,13 @@ export default function ResultsPdfButtons({
       });
 
       const cohortBody = data.candidates.flatMap((candidate) =>
-        data.cohorts.map((cohort) => [
-          `Paslon ${candidate.number} - ${candidate.name}`,
+        data.cohorts.map((cohort, cohortIndex) => [
+          cohortIndex === 0
+            ? {
+                content: `Paslon ${candidate.number} - ${candidate.name}`,
+                rowSpan: data.cohorts.length,
+              }
+            : "",
           `20${cohort.year}`,
           String(candidate.cohorts[cohort.year] ?? 0),
         ]),
@@ -196,27 +203,35 @@ export default function ResultsPdfButtons({
         type="button"
         onClick={downloadCandidateResult}
         disabled={candidateLoading || detailLoading}
+        title="Cetak Hasil Voting Kandidat"
+        aria-label="Cetak Hasil Voting Kandidat"
         className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {candidateLoading ? (
           <Loader2 className="h-4 w-4 animate-spin" />
+        ) : compact ? (
+          <Printer className="h-4 w-4" />
         ) : (
           <Download className="h-4 w-4" />
         )}
-        Hasil Voting Kandidat
+        {compact ? null : "Hasil Voting Kandidat"}
       </button>
       <button
         type="button"
         onClick={downloadDetailResult}
         disabled={candidateLoading || detailLoading}
+        title="Cetak Data Lengkap"
+        aria-label="Cetak Data Lengkap"
         className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {detailLoading ? (
           <Loader2 className="h-4 w-4 animate-spin" />
+        ) : compact ? (
+          <Printer className="h-4 w-4" />
         ) : (
           <Download className="h-4 w-4" />
         )}
-        Data Lengkap
+        {compact ? null : "Data Lengkap"}
       </button>
     </div>
   );

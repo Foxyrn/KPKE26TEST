@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/admin-session";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { getDetailedStageResults } from "@/lib/stage-data";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -327,6 +328,12 @@ export async function endStage(stageId: string) {
   return setStageStatus(stageId, "ended");
 }
 
+export async function getStageResultsForPrint(stageId: string) {
+  if (!(await getAdminSession())) return null;
+  if (!UUID_PATTERN.test(stageId)) return null;
+  return getDetailedStageResults(stageId);
+}
+
 export async function deleteStage(stageId: string) {
   if (!(await getAdminSession())) {
     return { success: false, message: "Sesi admin tidak valid." };
@@ -346,10 +353,10 @@ export async function deleteStage(stageId: string) {
     if (!stage) {
       return { success: false, message: "Tahap tidak ditemukan." };
     }
-    if (stage.status !== "draft") {
+    if (stage.status === "active") {
       return {
         success: false,
-        message: "Hanya tahap draft yang bisa dihapus.",
+        message: "Tahap aktif tidak bisa dihapus. Jeda atau akhiri tahap terlebih dahulu.",
       };
     }
 

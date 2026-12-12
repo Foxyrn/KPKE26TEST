@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { getStudentNameMap } from "@/lib/student-data";
 
 export type StageStatus = "draft" | "active" | "paused" | "ended";
 export type VoterMode = "all" | "selected";
@@ -104,6 +105,16 @@ type StageRow = {
   candidate_count: number | null;
   selected_voter_count: number | null;
 };
+
+function formatResultParticipantName(value: string): string {
+  const words = value.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 4) return words.join(" ");
+  const [first, second, ...rest] = words;
+  const initials = rest
+    .map((word) => `${word.charAt(0).toUpperCase()}.`)
+    .join(" ");
+  return `${first} ${second} ${initials}`;
+}
 
 function mapStage(row: StageRow): StageSummary {
   return {
@@ -305,13 +316,15 @@ export async function getActiveStageResults(): Promise<ActiveStageResults> {
   }
 }
 
-export async function getDetailedActiveStageResults(): Promise<DetailedStageResults> {
+export async function getDetailedStageResults(
+  stageId: string,
+): Promise<DetailedStageResults> {
   try {
     const admin = getSupabaseAdmin();
     const { data: stageData } = await admin
       .from("voting_stage_summaries")
       .select("*")
-      .eq("status", "active")
+      .eq("id", stageId)
       .maybeSingle();
 
     if (!stageData) return null;
@@ -362,6 +375,10 @@ export async function getDetailedActiveStageResults(): Promise<DetailedStageResu
       }
     }
 
+    const studentNameMap = await getStudentNameMap(
+      eligibleVoterRows.map((voter) => voter.nim),
+    );
+
     const { data: voteRows } = await admin
       .from("stage_votes")
       .select("nim, candidate_id, created_at")
@@ -388,7 +405,9 @@ export async function getDetailedActiveStageResults(): Promise<DetailedStageResu
         const vote = voteMap.get(voter.nim);
         return {
           nim: voter.nim,
-          name: voter.name,
+          name: formatResultParticipantName(
+            studentNameMap.get(voter.nim) ?? voter.name,
+          ),
           cohort: voter.nim.substring(0, 2) || "??",
           hasVoted: Boolean(vote),
           candidateId: vote?.candidateId ?? null,
@@ -467,6 +486,22 @@ export async function getDetailedActiveStageResults(): Promise<DetailedStageResu
       votedVoters: participants.filter((participant) => participant.hasVoted)
         .length,
     };
+  } catch {
+    return null;
+  }
+}
+
+export async function getDetailedActiveStageResults(): Promise<DetailedStageResults> {
+  try {
+    const admin = getSupabaseAdmin();
+    const { data: stageData } = await admin
+      .from("voting_stage_summaries")
+      .select("id")
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!stageData) return null;
+    return getDetailedStageResults((stageData as { id: string }).id);
   } catch {
     return null;
   }
