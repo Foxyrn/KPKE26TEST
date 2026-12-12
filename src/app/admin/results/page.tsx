@@ -46,38 +46,38 @@ export default async function AdminResultsPage() {
         </header>
 
         {active ? (
-          <section className="space-y-6">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                    Tahap Aktif
-                  </p>
-                  <h2 className="mt-1 text-lg font-semibold text-slate-900">
-                    {active.stage.name}
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Mulai:{" "}
-                    {formatSchedule(
-                      active.stage.startedAt ??
-                        active.stage.scheduledStart ??
-                        "",
-                    )}
-                  </p>
-                  <p className="text-sm text-slate-500">
-                    Berakhir:{" "}
-                    {formatSchedule(
-                      active.stage.endedAt ??
-                        active.stage.scheduledEnd ??
-                        "",
-                    )}
-                  </p>
-                </div>
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-                  Aktif
-                </span>
+          <details
+            open
+            name="stage-result-panel"
+            className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+              <div className="min-w-0">
+                <p className="truncate text-lg font-semibold text-slate-900">
+                  {active.stage.name}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Mulai:{" "}
+                  {formatSchedule(
+                    active.stage.startedAt ??
+                      active.stage.scheduledStart ??
+                      "",
+                  )}
+                  {active.stage.endedAt || active.stage.scheduledEnd
+                    ? ` · Berakhir: ${formatSchedule(
+                        active.stage.endedAt ??
+                          active.stage.scheduledEnd ??
+                          "",
+                      )}`
+                    : ""}
+                </p>
               </div>
-            </div>
+              <span className="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+                Tahap Aktif
+              </span>
+            </summary>
+
+            <div className="space-y-6 border-t border-slate-200 p-5">
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -289,7 +289,8 @@ export default async function AdminResultsPage() {
                 })}
               </div>
             </section>
-          </section>
+            </div>
+          </details>
         ) : (
           <section className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
             <p className="text-sm font-medium text-slate-700">
@@ -312,7 +313,7 @@ export default async function AdminResultsPage() {
             {archivedResults.map(({ stage, data: archived }) => (
               <details
                 key={stage.id}
-                name="archived-stage-results"
+                name="stage-result-panel"
                 className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
@@ -386,45 +387,62 @@ export default async function AdminResultsPage() {
                       <h3 className="text-sm font-semibold text-slate-900">
                         Data Lengkap Peserta
                       </h3>
-                      <div className="mt-3 max-h-96 overflow-auto rounded-lg border border-slate-200">
-                        <table className="w-full min-w-[700px] text-left text-xs">
-                          <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
-                            <tr>
-                              <th className="px-3 py-2">NIM</th>
-                              <th className="px-3 py-2">Nama</th>
-                              <th className="px-3 py-2">Angkatan</th>
-                              <th className="px-3 py-2">Status</th>
-                              <th className="px-3 py-2">Waktu Voting</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {archived.participants.map((participant) => (
-                              <tr key={participant.nim}>
-                                <td className="px-3 py-2 font-mono">
-                                  {participant.nim}
-                                </td>
-                                <td className="px-3 py-2">{participant.name}</td>
-                                <td className="px-3 py-2">
-                                  20{participant.cohort}
-                                </td>
-                                <td
-                                  className={`px-3 py-2 font-medium ${
-                                    participant.hasVoted
-                                      ? "text-emerald-600"
-                                      : "text-amber-600"
-                                  }`}
-                                >
-                                  {participant.hasVoted ? "Sudah" : "Belum"}
-                                </td>
-                                <td className="px-3 py-2">
-                                  {participant.votedAt
-                                    ? formatSchedule(participant.votedAt)
-                                    : "-"}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                      <div className="mt-3 space-y-5">
+                        {archived.cohorts.map((cohort) => {
+                          const participants = archived.participants.filter(
+                            (participant) => participant.cohort === cohort.year,
+                          );
+                          return (
+                            <div key={cohort.year}>
+                              <div className="mb-2 flex items-center justify-between">
+                                <h4 className="text-sm font-semibold text-slate-900">
+                                  Angkatan 20{cohort.year}
+                                </h4>
+                                <span className="text-xs text-slate-500">
+                                  {cohort.voted} sudah · {cohort.notVoted} belum
+                                </span>
+                              </div>
+                              <div className="max-h-96 overflow-auto rounded-lg border border-slate-200">
+                                <table className="w-full min-w-[700px] text-left text-xs">
+                                  <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
+                                    <tr>
+                                      <th className="px-3 py-2">NIM</th>
+                                      <th className="px-3 py-2">Nama</th>
+                                      <th className="px-3 py-2">Status</th>
+                                      <th className="px-3 py-2">Waktu Voting</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100">
+                                    {participants.map((participant) => (
+                                      <tr key={participant.nim}>
+                                        <td className="px-3 py-2 font-mono">
+                                          {participant.nim}
+                                        </td>
+                                        <td className="px-3 py-2">
+                                          {participant.name}
+                                        </td>
+                                        <td
+                                          className={`px-3 py-2 font-medium ${
+                                            participant.hasVoted
+                                              ? "text-emerald-600"
+                                              : "text-amber-600"
+                                          }`}
+                                        >
+                                          {participant.hasVoted ? "Sudah" : "Belum"}
+                                        </td>
+                                        <td className="px-3 py-2">
+                                          {participant.votedAt
+                                            ? formatSchedule(participant.votedAt)
+                                            : "-"}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </section>
                   </div>
