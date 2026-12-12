@@ -287,11 +287,20 @@ export default function VoterImportForms() {
           <button
             type="submit"
             disabled={adding}
+            aria-busy={adding}
             className="mt-3 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {adding && <Loader2 className="h-4 w-4 animate-spin" />}
-            {adding ? "Menyimpan..." : "Tambah"}
+            Tambah
           </button>
+          {adding && (
+            <span
+              aria-live="polite"
+              className="ml-2 inline-flex items-center gap-1.5 align-middle text-xs font-medium text-blue-600"
+            >
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Menyimpan...
+            </span>
+          )}
           {addMessage && (
             <p
               className={`mt-2 text-xs ${

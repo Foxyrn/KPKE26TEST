@@ -47,6 +47,42 @@ export type ActiveStageResults = {
   votedVoters: number;
 } | null;
 
+export type StageCandidateCohortResult = {
+  id: number;
+  number: number;
+  name: string;
+  total: number;
+  cohorts: Record<string, number>;
+};
+
+export type StageCohortResult = {
+  year: string;
+  total: number;
+  voted: number;
+  notVoted: number;
+  percent: number;
+};
+
+export type StageParticipant = {
+  nim: string;
+  name: string;
+  cohort: string;
+  hasVoted: boolean;
+  candidateId: number | null;
+  candidateName: string | null;
+  votedAt: string | null;
+};
+
+export type DetailedStageResults = {
+  stage: StageSummary;
+  candidates: StageCandidateCohortResult[];
+  cohorts: StageCohortResult[];
+  participants: StageParticipant[];
+  totalVotes: number;
+  eligibleVoters: number;
+  votedVoters: number;
+} | null;
+
 export type AuditLog = {
   id: number;
   actor: string;
@@ -264,6 +300,177 @@ export async function getActiveStageResults(): Promise<ActiveStageResults> {
       totalVotes,
       eligibleVoters,
       votedVoters: votedVoters ?? 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getDetailedActiveStageResults(): Promise<DetailedStageResults> {
+  try {
+    const admin = getSupabaseAdmin();
+    const { data: stageData } = await admin
+      .from("voting_stage_summaries")
+      .select("*")
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!stageData) return null;
+    const stage = mapStage(stageData as StageRow);
+
+    const [{ data: stageCandidateRows }, { data: candidateRows }] =
+      await Promise.all([
+        admin
+          .from("stage_candidates")
+          .select("candidate_id, vote_count, sort_order")
+          .eq("stage_id", stage.id)
+          .order("sort_order", { ascending: true }),
+        admin.from("candidates").select("id, number, name"),
+      ]);
+
+    const candidateMap = new Map(
+      ((candidateRows ?? []) as CandidateOption[]).map((row) => [
+        row.id,
+        row,
+      ]),
+    );
+
+    let eligibleVoterRows: { nim: string; name: string }[] = [];
+    if (stage.voterMode === "all") {
+      const { data } = await admin
+        .from("voters")
+        .select("nim, name")
+        .eq("is_active", true)
+        .order("nim", { ascending: true });
+      eligibleVoterRows = (data ?? []) as { nim: string; name: string }[];
+    } else {
+      const { data: selectedRows } = await admin
+        .from("stage_voters")
+        .select("nim")
+        .eq("stage_id", stage.id);
+      const selectedNims = ((selectedRows ?? []) as { nim: string }[]).map(
+        (row) => row.nim,
+      );
+
+      if (selectedNims.length > 0) {
+        const { data } = await admin
+          .from("voters")
+          .select("nim, name")
+          .in("nim", selectedNims)
+          .eq("is_active", true)
+          .order("nim", { ascending: true });
+        eligibleVoterRows = (data ?? []) as { nim: string; name: string }[];
+      }
+    }
+
+    const { data: voteRows } = await admin
+      .from("stage_votes")
+      .select("nim, candidate_id, created_at")
+      .eq("stage_id", stage.id)
+      .order("created_at", { ascending: true });
+
+    const votes = (voteRows ?? []) as {
+      nim: string;
+      candidate_id: number;
+      created_at: string;
+    }[];
+    const voteMap = new Map(
+      votes.map((vote) => [
+        vote.nim,
+        {
+          candidateId: vote.candidate_id,
+          votedAt: vote.created_at,
+        },
+      ]),
+    );
+
+    const participants = eligibleVoterRows
+      .map((voter) => {
+        const vote = voteMap.get(voter.nim);
+        const candidate = vote
+          ? candidateMap.get(vote.candidateId)
+          : undefined;
+        return {
+          nim: voter.nim,
+          name: voter.name,
+          cohort: voter.nim.substring(0, 2) || "??",
+          hasVoted: Boolean(vote),
+          candidateId: vote?.candidateId ?? null,
+          candidateName: candidate?.name ?? null,
+          votedAt: vote?.votedAt ?? null,
+        };
+      })
+      .sort((a, b) =>
+        a.cohort === b.cohort
+          ? a.nim.localeCompare(b.nim)
+          : a.cohort.localeCompare(b.cohort),
+      );
+
+    const cohortMap = new Map<
+      string,
+      { year: string; total: number; voted: number; notVoted: number }
+    >();
+    for (const participant of participants) {
+      const current = cohortMap.get(participant.cohort) ?? {
+        year: participant.cohort,
+        total: 0,
+        voted: 0,
+        notVoted: 0,
+      };
+      current.total += 1;
+      if (participant.hasVoted) current.voted += 1;
+      else current.notVoted += 1;
+      cohortMap.set(participant.cohort, current);
+    }
+
+    const cohorts = [...cohortMap.values()]
+      .map((cohort) => ({
+        ...cohort,
+        percent:
+          cohort.total > 0 ? (cohort.voted / cohort.total) * 100 : 0,
+      }))
+      .sort((a, b) => a.year.localeCompare(b.year));
+
+    const candidates = ((stageCandidateRows ?? []) as {
+      candidate_id: number;
+      vote_count: number;
+    }[])
+      .map((row) => {
+        const candidate = candidateMap.get(row.candidate_id);
+        const cohortsByCandidate: Record<string, number> = {};
+
+        for (const participant of participants) {
+          if (
+            participant.hasVoted &&
+            participant.candidateId === row.candidate_id
+          ) {
+            cohortsByCandidate[participant.cohort] =
+              (cohortsByCandidate[participant.cohort] ?? 0) + 1;
+          }
+        }
+
+        return {
+          id: row.candidate_id,
+          number: candidate?.number ?? 0,
+          name: candidate?.name ?? "-",
+          total: votes.filter(
+            (vote) => vote.candidate_id === row.candidate_id,
+          ).length,
+          cohorts: cohortsByCandidate,
+        };
+      })
+      .sort((a, b) => a.number - b.number);
+
+    const totalVotes = votes.length;
+    return {
+      stage,
+      candidates,
+      cohorts,
+      participants,
+      totalVotes,
+      eligibleVoters: participants.length,
+      votedVoters: participants.filter((participant) => participant.hasVoted)
+        .length,
     };
   } catch {
     return null;

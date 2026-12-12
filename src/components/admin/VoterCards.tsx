@@ -397,11 +397,11 @@ export default function VoterCards({
                     </span>
                     <a
                       href={`https://pddikti.kemdiktisaintek.go.id/search/${encodeURIComponent(
-                        voter.fullName,
-                      )}?`}
+                        voter.nim,
+                      )}`}
                       target="_blank"
                       rel="noreferrer"
-                      title={`Cari ${voter.fullName} di PDDIKTI`}
+                      title={`Cari NIM ${voter.nim} di PDDIKTI`}
                       className="flex min-w-0 flex-1 items-center justify-end gap-1 truncate text-xs font-medium text-blue-600 hover:underline"
                     >
                       Cari di PDDIKTI

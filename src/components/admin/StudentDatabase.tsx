@@ -169,15 +169,21 @@ export default function StudentDatabase({
           <button
             type="submit"
             disabled={adding}
+            aria-busy={adding}
             className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {adding ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Plus className="h-4 w-4" />
-            )}
-            {adding ? "Menyimpan..." : "Tambah"}
+            <Plus className="h-4 w-4" />
+            Tambah
           </button>
+          {adding && (
+            <span
+              aria-live="polite"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600"
+            >
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Menyimpan...
+            </span>
+          )}
           {message && (
             <p
               className={`text-xs ${
@@ -267,11 +273,11 @@ export default function StudentDatabase({
                   <td className="whitespace-nowrap px-4 py-2">
                     <a
                       href={`https://pddikti.kemdiktisaintek.go.id/search/${encodeURIComponent(
-                        student.name,
-                      )}?`}
+                        student.nim,
+                      )}`}
                       target="_blank"
                       rel="noreferrer"
-                      title={`Cari ${student.name} di PDDIKTI`}
+                      title={`Cari NIM ${student.nim} di PDDIKTI`}
                       className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
                     >
                       Cari
