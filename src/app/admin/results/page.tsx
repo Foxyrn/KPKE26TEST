@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 import ResultsPdfButtons from "@/components/admin/ResultsPdfButtons";
+import ParticipantResultFilter from "@/components/admin/ParticipantResultFilter";
 import { getAdminSession } from "@/lib/admin-session";
 import { formatSchedule } from "@/lib/format";
 import {
@@ -87,44 +88,36 @@ export default async function AdminResultsPage() {
                 <p className="mt-2 text-2xl font-semibold text-slate-900">
                   {active.totalVotes}
                 </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {active.eligibleVoters > 0
+                    ? `${((active.totalVotes / active.eligibleVoters) * 100).toFixed(1)}% dari total pemilih`
+                    : "0.0% dari total pemilih"}
+                </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                  Partisipasi
+                  Sudah Memilih
                 </p>
                 <p className="mt-2 text-2xl font-semibold text-slate-900">
                   {active.votedVoters}
-                  <span className="text-base font-normal text-slate-400">
-                    {" "}
-                    / {active.eligibleVoters}
-                  </span>
                 </p>
                 <p className="text-xs text-slate-500">
                   {active.eligibleVoters > 0
-                    ? `${((active.votedVoters / active.eligibleVoters) * 100).toFixed(1)}%`
-                    : "0%"}
+                    ? `${((active.votedVoters / active.eligibleVoters) * 100).toFixed(1)}% dari total pemilih`
+                    : "0.0% dari total pemilih"}
                 </p>
               </div>
-              <div
-                className={`rounded-xl border p-5 shadow-sm ${
-                  active.totalVotes === active.votedVoters
-                    ? "border-emerald-200 bg-emerald-50"
-                    : "border-red-200 bg-red-50"
-                }`}
-              >
+              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                  Status Data
+                  Belum Memilih
                 </p>
-                <p
-                  className={`mt-2 text-lg font-semibold ${
-                    active.totalVotes === active.votedVoters
-                      ? "text-emerald-700"
-                      : "text-red-700"
-                  }`}
-                >
-                  {active.totalVotes === active.votedVoters
-                    ? "Sinkron"
-                    : "Selisih"}
+                <p className="mt-2 text-2xl font-semibold text-slate-900">
+                  {active.eligibleVoters - active.votedVoters}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {active.eligibleVoters > 0
+                    ? `${(((active.eligibleVoters - active.votedVoters) / active.eligibleVoters) * 100).toFixed(1)}% dari total pemilih`
+                    : "0.0% dari total pemilih"}
                 </p>
               </div>
             </div>
@@ -231,63 +224,75 @@ export default async function AdminResultsPage() {
                   Pilihan kandidat dirahasiakan.
                 </p>
               </div>
-              <div className="space-y-6 p-5">
-                {active.cohorts.map((cohort) => {
-                  const participants = active.participants.filter(
-                    (participant) => participant.cohort === cohort.year,
-                  );
-                  return (
-                    <div key={cohort.year}>
-                      <div className="mb-2 flex items-center justify-between">
-                        <h3 className="text-sm font-semibold text-slate-900">
-                          Angkatan 20{cohort.year}
-                        </h3>
-                        <span className="text-xs text-slate-500">
-                          {cohort.voted} sudah · {cohort.notVoted} belum
-                        </span>
-                      </div>
-                      <div className="max-h-96 overflow-auto rounded-lg border border-slate-200">
-                        <table className="w-full min-w-[760px] text-left text-xs">
-                          <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
-                            <tr>
-                              <th className="px-3 py-2">NIM</th>
-                              <th className="px-3 py-2">Nama</th>
-                              <th className="px-3 py-2">Status</th>
-                              <th className="px-3 py-2">Waktu Voting</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {participants.map((participant) => (
-                              <tr key={participant.nim}>
-                                <td className="px-3 py-2 font-mono text-slate-600">
-                                  {participant.nim}
-                                </td>
-                                <td className="px-3 py-2 text-slate-800">
-                                  {participant.name}
-                                </td>
-                                <td
-                                  className={`px-3 py-2 font-medium ${
-                                    participant.hasVoted
-                                      ? "text-emerald-600"
-                                      : "text-amber-600"
-                                  }`}
-                                >
-                                  {participant.hasVoted ? "Sudah" : "Belum"}
-                                </td>
-                                <td className="px-3 py-2 text-slate-600">
-                                  {participant.votedAt
-                                    ? formatSchedule(participant.votedAt)
-                                    : "-"}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <ParticipantResultFilter
+                participants={active.participants}
+                renderRows={(filteredParticipants) => (
+                  <div className="space-y-6">
+                    {[...new Set(filteredParticipants.map((participant) => participant.cohort))]
+                      .sort((a, b) => a.localeCompare(b))
+                      .map((cohort) => {
+                        const participants = filteredParticipants.filter(
+                          (participant) => participant.cohort === cohort,
+                        );
+                        const summary = active.cohorts.find(
+                          (item) => item.year === cohort,
+                        );
+                        return (
+                          <div key={cohort}>
+                            <div className="mb-2 flex items-center justify-between">
+                              <h3 className="text-sm font-semibold text-slate-900">
+                                Angkatan 20{cohort}
+                              </h3>
+                              {summary && (
+                                <span className="text-xs text-slate-500">
+                                  {summary.voted} sudah · {summary.notVoted} belum
+                                </span>
+                              )}
+                            </div>
+                            <div className="max-h-96 overflow-auto rounded-lg border border-slate-200">
+                              <table className="w-full min-w-[760px] text-left text-xs">
+                                <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
+                                  <tr>
+                                    <th className="px-3 py-2">NIM</th>
+                                    <th className="px-3 py-2">Nama</th>
+                                    <th className="px-3 py-2">Status</th>
+                                    <th className="px-3 py-2">Waktu Voting</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {participants.map((participant) => (
+                                    <tr key={participant.nim}>
+                                      <td className="px-3 py-2 font-mono text-slate-600">
+                                        {participant.nim}
+                                      </td>
+                                      <td className="px-3 py-2 text-slate-800">
+                                        {participant.name}
+                                      </td>
+                                      <td
+                                        className={`px-3 py-2 font-medium ${
+                                          participant.hasVoted
+                                            ? "text-emerald-600"
+                                            : "text-amber-600"
+                                        }`}
+                                      >
+                                        {participant.hasVoted ? "Sudah" : "Belum"}
+                                      </td>
+                                      <td className="px-3 py-2 text-slate-600">
+                                        {participant.votedAt
+                                          ? formatSchedule(participant.votedAt)
+                                          : "-"}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              />
             </section>
             </div>
           </details>
@@ -347,11 +352,21 @@ export default async function AdminResultsPage() {
                         <p className="mt-1 text-xl font-semibold text-slate-900">
                           {archived.votedVoters}
                         </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {archived.eligibleVoters > 0
+                            ? `${((archived.votedVoters / archived.eligibleVoters) * 100).toFixed(1)}% dari total pemilih`
+                            : "0.0% dari total pemilih"}
+                        </p>
                       </div>
                       <div className="rounded-lg border border-slate-200 p-4">
                         <p className="text-xs text-slate-500">Belum memilih</p>
                         <p className="mt-1 text-xl font-semibold text-slate-900">
                           {archived.eligibleVoters - archived.votedVoters}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {archived.eligibleVoters > 0
+                            ? `${(((archived.eligibleVoters - archived.votedVoters) / archived.eligibleVoters) * 100).toFixed(1)}% dari total pemilih`
+                            : "0.0% dari total pemilih"}
                         </p>
                       </div>
                       <div className="rounded-lg border border-slate-200 p-4">
@@ -377,6 +392,10 @@ export default async function AdminResultsPage() {
                             </span>
                             <span className="shrink-0 text-slate-600">
                               {candidate.total} suara
+                              {" · "}
+                              {archived.totalVotes > 0
+                                ? `${((candidate.total / archived.totalVotes) * 100).toFixed(1)}%`
+                                : "0.0%"}
                             </span>
                           </div>
                         ))}

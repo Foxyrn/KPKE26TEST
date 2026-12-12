@@ -73,10 +73,19 @@ export default function ResultsPdfButtons({
         startY: 55,
         head: [["Keterangan", "Jumlah"]],
         body: [
-          ["Pemilih yang sudah memilih", String(data.votedVoters)],
-          ["Pemilih yang belum memilih", String(data.eligibleVoters - data.votedVoters)],
-          ["Total pemilih", String(data.eligibleVoters)],
-          ["Total suara sah", String(data.totalVotes)],
+          [
+            "Pemilih yang sudah memilih",
+            `${data.votedVoters} (${data.eligibleVoters > 0 ? ((data.votedVoters / data.eligibleVoters) * 100).toFixed(1) : "0.0"}%)`,
+          ],
+          [
+            "Pemilih yang belum memilih",
+            `${data.eligibleVoters - data.votedVoters} (${data.eligibleVoters > 0 ? (((data.eligibleVoters - data.votedVoters) / data.eligibleVoters) * 100).toFixed(1) : "0.0"}%)`,
+          ],
+          ["Total pemilih", `${data.eligibleVoters} (100.0%)`],
+          [
+            "Total suara sah",
+            `${data.totalVotes} (${data.eligibleVoters > 0 ? ((data.totalVotes / data.eligibleVoters) * 100).toFixed(1) : "0.0"}%)`,
+          ],
         ],
         styles: { fontSize: 9 },
       });
@@ -142,9 +151,15 @@ export default function ResultsPdfButtons({
         startY: 48,
         head: [["Status Umum", "Jumlah"]],
         body: [
-          ["Sudah Memilih", String(data.votedVoters)],
-          ["Belum Memilih", String(data.eligibleVoters - data.votedVoters)],
-          ["Total Pemilih", String(data.eligibleVoters)],
+          [
+            "Sudah Memilih",
+            `${data.votedVoters} (${data.eligibleVoters > 0 ? ((data.votedVoters / data.eligibleVoters) * 100).toFixed(1) : "0.0"}%)`,
+          ],
+          [
+            "Belum Memilih",
+            `${data.eligibleVoters - data.votedVoters} (${data.eligibleVoters > 0 ? (((data.eligibleVoters - data.votedVoters) / data.eligibleVoters) * 100).toFixed(1) : "0.0"}%)`,
+          ],
+          ["Total Pemilih", `${data.eligibleVoters} (100.0%)`],
         ],
         styles: { fontSize: 9 },
         headStyles: { fillColor: [30, 64, 175] },

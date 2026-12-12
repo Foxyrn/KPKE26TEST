@@ -125,6 +125,10 @@ export default function VoterCards({
   tokens: Record<string, VoterToken>;
 }) {
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "voted" | "not_voted"
+  >("all");
+  const [cohortFilter, setCohortFilter] = useState("all");
   const router = useRouter();
   const [editingNim, setEditingNim] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState("");
@@ -162,37 +166,81 @@ export default function VoterCards({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return voters;
-    return voters.filter(
-      (voter) =>
+    return voters.filter((voter) => {
+      const matchesQuery =
+        !q ||
         voter.name.toLowerCase().includes(q) ||
-        voter.nim.toLowerCase().includes(q),
-    );
-  }, [voters, query]);
+        voter.nim.toLowerCase().includes(q);
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "voted" ? voter.hasVoted : !voter.hasVoted);
+      const matchesCohort =
+        cohortFilter === "all" ||
+        voter.nim.substring(0, 2) === cohortFilter;
+      return matchesQuery && matchesStatus && matchesCohort;
+    });
+  }, [voters, query, statusFilter, cohortFilter]);
+
+  const cohorts = useMemo(
+    () =>
+      [...new Set(voters.map((voter) => voter.nim.substring(0, 2)))]
+        .filter((cohort) => /^\d{2}$/.test(cohort))
+        .sort((a, b) => a.localeCompare(b)),
+    [voters],
+  );
 
   return (
     <section className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Cari nama atau NIM..."
-            aria-label="Cari pemilih berdasarkan nama atau NIM"
-            className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Hapus pencarian"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <div className="relative w-full sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Cari nama atau NIM..."
+              aria-label="Cari pemilih berdasarkan nama atau NIM"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Hapus pencarian"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(event) =>
+              setStatusFilter(
+                event.target.value as "all" | "voted" | "not_voted",
+              )
+            }
+            aria-label="Filter status pemilihan"
+            className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500"
+          >
+            <option value="all">Semua Status</option>
+            <option value="voted">Sudah Memilih</option>
+            <option value="not_voted">Belum Memilih</option>
+          </select>
+          <select
+            value={cohortFilter}
+            onChange={(event) => setCohortFilter(event.target.value)}
+            aria-label="Filter angkatan"
+            className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500"
+          >
+            <option value="all">Semua Angkatan</option>
+            {cohorts.map((cohort) => (
+              <option key={cohort} value={cohort}>
+                Angkatan 20{cohort}
+              </option>
+            ))}
+          </select>
         </div>
         <p className="text-xs text-slate-500">
           {filtered.length} dari {voters.length} pemilih
