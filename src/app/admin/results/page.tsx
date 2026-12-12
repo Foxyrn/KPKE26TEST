@@ -20,7 +20,9 @@ export default async function AdminResultsPage() {
 
   const data = await getDetailedActiveStageResults();
   const stages = await getStageSummaries();
-  const archivedStages = stages.filter((stage) => stage.status !== "active");
+  const archivedStages = stages.filter(
+    (stage) => stage.status === "ended" || stage.status === "paused",
+  );
   const archivedResults = await Promise.all(
     archivedStages.map(async (stage) => ({
       stage,
@@ -325,6 +327,7 @@ export default async function AdminResultsPage() {
                     {archivedResults.map(({ stage, data: archived }) => (
                       <details
                         key={stage.id}
+                        name="archived-stage-results"
                         className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
                       >
                         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">

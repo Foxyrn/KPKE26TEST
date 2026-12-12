@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { Download, Loader2, Printer } from "lucide-react";
+import { Download, FileText, Loader2, Table2 } from "lucide-react";
 import type { DetailedStageResults } from "@/lib/stage-data";
 
 type ResultsPdfButtonsProps = {
@@ -203,14 +203,14 @@ export default function ResultsPdfButtons({
         type="button"
         onClick={downloadCandidateResult}
         disabled={candidateLoading || detailLoading}
-        title="Cetak Hasil Voting Kandidat"
-        aria-label="Cetak Hasil Voting Kandidat"
+        title="Cetak Ringkasan Hasil Voting Kandidat"
+        aria-label="Cetak Ringkasan Hasil Voting Kandidat"
         className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {candidateLoading ? (
           <Loader2 className="h-4 w-4 animate-spin" />
         ) : compact ? (
-          <Printer className="h-4 w-4" />
+          <FileText className="h-4 w-4" />
         ) : (
           <Download className="h-4 w-4" />
         )}
@@ -220,14 +220,14 @@ export default function ResultsPdfButtons({
         type="button"
         onClick={downloadDetailResult}
         disabled={candidateLoading || detailLoading}
-        title="Cetak Data Lengkap"
-        aria-label="Cetak Data Lengkap"
+        title="Cetak Data Lengkap Peserta"
+        aria-label="Cetak Data Lengkap Peserta"
         className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {detailLoading ? (
           <Loader2 className="h-4 w-4 animate-spin" />
         ) : compact ? (
-          <Printer className="h-4 w-4" />
+          <Table2 className="h-4 w-4" />
         ) : (
           <Download className="h-4 w-4" />
         )}
