@@ -42,6 +42,11 @@ export async function setSetting(key: string, value: string): Promise<void> {
 }
 
 export async function getCloudflareEnabled(): Promise<boolean> {
+  // Lokal (npm run dev): captcha otomatis mati. Set CAPTCHA_IN_DEV=true untuk menyalakan.
+  // Build production tidak terpengaruh, tetap memakai pengaturan di database.
+  if (process.env.NODE_ENV !== "production" && process.env.CAPTCHA_IN_DEV !== "true") {
+    return false;
+  }
   const value = await getSetting("cloudflare_enabled", "true");
   return value !== "false";
 }

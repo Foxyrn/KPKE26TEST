@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Turnstile } from "@marsidev/react-turnstile";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
@@ -16,6 +17,7 @@ import { googleLogin } from "@/actions/auth-google";
 import { clientLogin } from "@/actions/auth";
 import { confirmCaptcha } from "@/actions/captcha";
 import Background from "@/components/Background";
+import { playLoginReveal } from "@/lib/login-reveal";
 
 function GoogleIcon() {
   return (
@@ -51,6 +53,8 @@ export default function LoginForm({
   captchaVerified?: boolean;
   cloudflareEnabled?: boolean;
 }) {
+  const router = useRouter();
+  const cardRef = useRef<HTMLDivElement>(null);
   const [deviceId, setDeviceId] = useState("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaLoaded, setCaptchaLoaded] = useState(false);
@@ -186,6 +190,14 @@ export default function LoginForm({
 
     const result = await clientLogin(formData);
 
+    if (result?.redirectTo) {
+      // Kartu terbelah dan video terungkap dulu, baru pindah halaman. loading
+      // tetap true supaya tombol tidak bisa ditekan dua kali selama animasi.
+      await playLoginReveal(cardRef.current, result.showIntro === true);
+      router.push(result.redirectTo);
+      return;
+    }
+
     if (result?.error) {
       if ("clearForm" in result && result.clearForm) {
         clearLoginForm();
@@ -205,7 +217,9 @@ export default function LoginForm({
       <Background />
 
       <section className="relative z-10 flex max-h-full w-full max-w-[400px] items-center">
-        <div className="w-full overflow-hidden rounded-[22px] border border-[#3b5b8a]/70 bg-gradient-to-b from-[#0c2450] to-[#081a38] p-3 shadow-[0_25px_80px_rgba(0,0,0,0.45)] sm:rounded-[24px] sm:p-[30px]">
+        <div
+          ref={cardRef}
+          className="w-full overflow-hidden rounded-[22px] border border-[#3b5b8a]/70 bg-gradient-to-b from-[#0c2450] to-[#081a38] p-3 shadow-[0_25px_80px_rgba(0,0,0,0.45)] sm:rounded-[24px] sm:p-[30px]">
           <header className="text-center">
             <h1 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
               Masuk untuk <span className="text-accent">Memilih</span>

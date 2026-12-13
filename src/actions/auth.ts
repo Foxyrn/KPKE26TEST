@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { clearVoterSession, setVoterSession } from "@/lib/session";
 import { requireCaptcha } from "@/lib/captcha";
 import { assertPageActive } from "@/lib/page-guard";
+import { shouldShowIntro } from "@/lib/intro";
 
 const MAX_ACCOUNTS_PER_DEVICE = 10;
 
@@ -120,7 +121,10 @@ export async function clientLogin(formData: FormData) {
     name: started.name,
     v: started.session_version,
   });
-  redirect(started.kicked ? "/?notice=kicked" : "/");
+  return {
+    redirectTo: started.kicked ? "/?notice=kicked" : "/",
+    showIntro: await shouldShowIntro(voter.nim),
+  };
 }
 
 export async function logout() {
